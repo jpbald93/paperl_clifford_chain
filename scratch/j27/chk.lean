@@ -1,0 +1,4 @@
+import Mathlib
+open Polynomial
+#check @Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero
+#check @Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero

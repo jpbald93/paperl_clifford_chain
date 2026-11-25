@@ -1,0 +1,2111 @@
+import Clifford.Clean
+
+/-!
+# The Morley interpolation kernel (Paper L / J2)
+
+Invert at `M = 0`: circle `k` (centre `c k`) becomes the line `w = a_k + t_k conj w`,
+`a_k = 1/conj c_k`, `t_k = -c_k/conj c_k` (`onCircleM_iff_lineOf`, `lineOf_eq_line`).
+
+* `K n a t`: the literal matrix of the brief (`j = 0 … ⌊n/2⌋` in both blocks). For even `n` it is
+  `n × (n+2)` and `finrank ker ≥ 2` (`K_finrank_ker_ge_two`), so the rank-one statement is false
+  for it. The working matrix is `Kc` / `Kf` (`Q`-block `j = 0 … n-⌊n/2⌋-1`), `n × (n+1)`.
+* Rank: `finrank (ker) = 1` iff-direction we need holds under **one nonzero maximal minor**
+  (`finrank_ker_eq_one`, `Kc_finrank_ker_eq_one`); the kernel is then spanned by the
+  cross-product vector `crossVec` (`ker_eq_span_crossVec`, `Kf_ker_smul`).
+* `n = 4`: `P₂ = mD`, `Q₁ = -mN`, so `-Q₁/P₂ = miquel` (`levelPoint_four`, `Kf_four_finrank`).
+* `n = 5`: `P₀ = k3`, `Q₀ = k1`, `Q₂ = A57`, and by a three-term Plücker relation
+  (`plucker5`, `k0k3_sub_k1k2`) the kernel circle is `k3 · cliffordEq` (`oddCircleEq_five_cross`,
+  `oddCircle_five`, `step_four_five`).
+* Step shape: `Kf_border_even`, `Kf_border_odd`; open step lemmas `StepEven`, `StepOdd` (defs).
+-/
+
+namespace Clifford.MorleyKernel
+
+open Complex ComplexConjugate Matrix Module
+
+
+
+/-! ## 1. Line model -/
+
+/-- The inverted image of a circle through `M`: the line `w = a + t * conj w`. -/
+def LineOf (a t w : ℂ) : Prop := w = a + t * conj w
+
+theorem norm_t_eq_one {c : ℂ} (hc : c ≠ 0) : ‖-c / conj c‖ = 1 := by
+  have : ‖c‖ ≠ 0 := norm_ne_zero_iff.2 hc
+  rw [norm_div, norm_neg, Complex.norm_conj, div_self this]
+
+theorem lineOf_iff {c w : ℂ} (hc : c ≠ 0) :
+    LineOf (1 / conj c) (-c / conj c) w ↔ w * conj c = 1 - c * conj w := by
+  have hc' : conj c ≠ 0 := (map_ne_zero _).2 hc
+  have : 1 / conj c + (-c / conj c) * conj w = (1 - c * conj w) / conj c := by ring
+  rw [LineOf, this, eq_div_iff hc']
+
+/-- Inversion `z ↦ 1 / conj z` maps the circle through `0` with centre `c` onto `LineOf`. -/
+theorem onCircleM_iff_lineOf {c z : ℂ} (hc : c ≠ 0) (hz : z ≠ 0) :
+    OnCircleM c z ↔ LineOf (1 / conj c) (-c / conj c) (1 / conj z) := by
+  have hc' : conj c ≠ 0 := (map_ne_zero _).2 hc
+  have hz' : conj z ≠ 0 := (map_ne_zero _).2 hz
+  rw [onCircleM_iff, lineOf_iff hc]
+  simp only [map_div₀, map_one, starRingEnd_self_apply]
+  constructor
+  · intro h; field_simp; linear_combination -h
+  · intro h; field_simp at h; linear_combination -h
+
+/-- `LineOf (1/conj c) (-c/conj c)` is exactly a (real) line, `p + ℝ v` with `v ≠ 0`. -/
+theorem lineOf_eq_line {c : ℂ} (hc : c ≠ 0) :
+    {w | LineOf (1 / conj c) (-c / conj c) w} =
+      {w | ∃ s : ℝ, w = 1 / (2 * conj c) + s • (I / conj c)} := by
+  have hc' : conj c ≠ 0 := (map_ne_zero _).2 hc
+  ext w
+  simp only [Set.mem_ofPred_eq, lineOf_iff hc]
+  constructor
+  · intro h
+    exact mem_line_of hc' (by rw [starRingEnd_self_apply]; linear_combination -h)
+  · rintro ⟨s, rfl⟩
+    simp only [Complex.real_smul, map_add, map_mul, map_div₀, map_one, Complex.conj_ofReal,
+      Complex.conj_I, starRingEnd_self_apply, map_ofNat]
+    field_simp
+    ring
+
+theorem exists_line {c : ℂ} (hc : c ≠ 0) :
+    ∃ p v : ℂ, v ≠ 0 ∧ {w | LineOf (1 / conj c) (-c / conj c) w} = {w | ∃ s : ℝ, w = p + s • v} :=
+  ⟨_, _, div_ne_zero I_ne_zero ((map_ne_zero _).2 hc), lineOf_eq_line hc⟩
+
+
+/-! ## 2. The matrix -/
+
+
+
+/-- The literal matrix of the brief: `j = 0 … ⌊n/2⌋` in **both** blocks
+(`n × (2⌊n/2⌋+2)`; this is `n × (n+1)` only for odd `n`). -/
+def K (n : ℕ) (a t : Fin n → ℂ) : Matrix (Fin n) (Fin (n / 2 + 1) ⊕ Fin (n / 2 + 1)) ℂ :=
+  fun k j => match j with
+    | Sum.inl j => t k ^ (j : ℕ)
+    | Sum.inr j => -a k * t k ^ (j : ℕ)
+
+/-- The corrected Morley matrix, `n × (n+1)`: `P`-block `j = 0 … ⌊n/2⌋`,
+`Q`-block `j = 0 … n - ⌊n/2⌋ - 1` (`= ⌊n/2⌋ - 1` for even `n`, `⌊n/2⌋` for odd `n`). -/
+def Kc (n : ℕ) (a t : Fin n → ℂ) : Matrix (Fin n) (Fin (n / 2 + 1) ⊕ Fin (n - n / 2)) ℂ :=
+  fun k j => match j with
+    | Sum.inl j => t k ^ (j : ℕ)
+    | Sum.inr j => -a k * t k ^ (j : ℕ)
+
+/-- The same matrix with the columns flattened to `Fin (n+1)`
+(`P_0, …, P_m, Q_0, …`). -/
+def Kf (n : ℕ) (a t : Fin n → ℂ) : Matrix (Fin n) (Fin (n + 1)) ℂ :=
+  fun k j => if (j : ℕ) ≤ n / 2 then t k ^ (j : ℕ) else -a k * t k ^ ((j : ℕ) - (n / 2 + 1))
+
+/-- The kernel of any matrix with more columns than rows is nontrivial. -/
+theorem exists_ker_of_lt {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq κ]
+    (A : Matrix ι κ ℂ) (h : Fintype.card ι < Fintype.card κ) : ∃ v ≠ 0, A *ᵥ v = 0 := by
+  have hk : LinearMap.ker A.mulVecLin ≠ ⊥ :=
+    LinearMap.ker_ne_bot_of_finrank_lt (by simpa using h)
+  obtain ⟨v, hv, hv0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hk
+  exact ⟨v, hv0, by simpa using hv⟩
+
+theorem card_cols_K (n : ℕ) : Fintype.card (Fin (n / 2 + 1) ⊕ Fin (n / 2 + 1)) = 2 * (n / 2) + 2 := by
+  simp; ring
+
+theorem card_cols_Kc (n : ℕ) : Fintype.card (Fin (n / 2 + 1) ⊕ Fin (n - n / 2)) = n + 1 := by
+  simp; omega
+
+/-- Kernel existence for the literal matrix (all `n`). -/
+theorem K_exists_ker (n : ℕ) (a t : Fin n → ℂ) : ∃ v ≠ 0, K n a t *ᵥ v = 0 :=
+  exists_ker_of_lt _ (by rw [card_cols_K]; simp; omega)
+
+/-- Kernel existence for the corrected matrix (all `n`). -/
+theorem Kc_exists_ker (n : ℕ) (a t : Fin n → ℂ) : ∃ v ≠ 0, Kc n a t *ᵥ v = 0 :=
+  exists_ker_of_lt _ (by rw [card_cols_Kc]; simp)
+
+/-- rank–nullity for a matrix. -/
+theorem finrank_ker_add_rank {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq κ]
+    (A : Matrix ι κ ℂ) :
+    A.rank + finrank ℂ (LinearMap.ker A.mulVecLin) = Fintype.card κ := by
+  have := LinearMap.finrank_range_add_finrank_ker A.mulVecLin
+  rw [Matrix.rank]; simpa using this
+
+/-- For **even** `n` the literal matrix `K` has a kernel of dimension `≥ 2`, so
+`finrank (ker K) = 1` is false there; the statement must be made for `Kc`. -/
+theorem K_finrank_ker_ge_two {n : ℕ} (hn : n % 2 = 0) (a t : Fin n → ℂ) :
+    2 ≤ finrank ℂ (LinearMap.ker (K n a t).mulVecLin) := by
+  have h1 := finrank_ker_add_rank (K n a t)
+  have h2 := Matrix.rank_le_card_height (K n a t)
+  rw [card_cols_K] at h1; simp at h2; omega
+
+/-- **Rank statement.** If some `n × n` column-selection of `A : n × (n+1)` has nonzero
+determinant, the kernel is a line. -/
+theorem finrank_ker_eq_one {n : ℕ} {κ : Type*} [Fintype κ] [DecidableEq κ]
+    (A : Matrix (Fin n) κ ℂ) (hκ : Fintype.card κ = n + 1)
+    (col : Fin n → κ) (hdet : (A.submatrix id col).det ≠ 0) :
+    finrank ℂ (LinearMap.ker A.mulVecLin) = 1 := by
+  have h1 := finrank_ker_add_rank A
+  have h2 := Matrix.rank_le_card_height A
+  have h3 : n ≤ A.rank := by
+    have := Matrix.rank_submatrix_le A id col
+    rw [Matrix.rank_of_det_ne_zero hdet] at this; simpa using this
+  simp at h2; omega
+
+/-- The rank statement for the corrected Morley matrix: under a nonzero maximal minor
+(e.g. the denominator `P_m ≠ 0` of the level point), `finrank (ker Kc) = 1`. -/
+theorem Kc_finrank_ker_eq_one {n : ℕ} (a t : Fin n → ℂ)
+    (col : Fin n → Fin (n / 2 + 1) ⊕ Fin (n - n / 2))
+    (hdet : ((Kc n a t).submatrix id col).det ≠ 0) :
+    finrank ℂ (LinearMap.ker (Kc n a t).mulVecLin) = 1 :=
+  finrank_ker_eq_one _ (card_cols_Kc n) col hdet
+
+/-! ### The explicit kernel vector (generalized cross product) -/
+
+/-- `crossVec A j = (-1)^j det (A without column j)`. -/
+def crossVec {R : Type*} [CommRing R] {n : ℕ} (A : Matrix (Fin n) (Fin (n + 1)) R) :
+    Fin (n + 1) → R :=
+  fun j => (-1) ^ (j : ℕ) * (A.submatrix id j.succAbove).det
+
+/-- The cross-product vector is in the kernel (Laplace along a repeated row). -/
+theorem mulVec_crossVec {R : Type*} [CommRing R] {n : ℕ} (A : Matrix (Fin n) (Fin (n + 1)) R) :
+    A *ᵥ crossVec A = 0 := by
+  funext k
+  let B : Matrix (Fin (n + 1)) (Fin (n + 1)) R := Matrix.of fun i l => Fin.cases (A k l) (fun r => A r l) i
+  have hB : B.det = 0 :=
+    Matrix.det_zero_of_row_eq (i := 0) (j := k.succ) (Fin.succ_ne_zero k).symm (by
+      funext l; simp only [B, Matrix.of_apply, Fin.cases_zero, Fin.cases_succ])
+  rw [Matrix.det_succ_row_zero] at hB
+  simp only [Pi.zero_apply, mulVec, dotProduct, crossVec]
+  rw [← hB]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  have : B.submatrix Fin.succ j.succAbove = A.submatrix id j.succAbove := by
+    ext r s; simp only [B, Matrix.submatrix_apply, Matrix.of_apply, Fin.cases_succ, id]
+  rw [this]; simp only [B, Matrix.of_apply, Fin.cases_zero]; ring
+
+theorem crossVec_ne_zero {R : Type*} [CommRing R] {n : ℕ} (A : Matrix (Fin n) (Fin (n + 1)) R)
+    (j : Fin (n + 1)) (h : (A.submatrix id j.succAbove).det ≠ 0) : crossVec A ≠ 0 := by
+  intro h0
+  have := congrFun h0 j
+  simp only [crossVec, Pi.zero_apply] at this
+  exact h ((isUnit_neg_one.pow _).mul_right_eq_zero.1 this)
+
+/-- Under a nonzero maximal minor the kernel of `Kf` is spanned by the cross product. -/
+theorem Kf_ker_eq_span {n : ℕ} (a t : Fin n → ℂ) (j : Fin (n + 1))
+    (h : ((Kf n a t).submatrix id j.succAbove).det ≠ 0) :
+    LinearMap.ker (Kf n a t).mulVecLin = Submodule.span ℂ {crossVec (Kf n a t)} := by
+  have h1 := finrank_ker_eq_one (Kf n a t) (by simp) j.succAbove h
+  have hv : crossVec (Kf n a t) ∈ LinearMap.ker (Kf n a t).mulVecLin := by
+    simpa using mulVec_crossVec (Kf n a t)
+  have hne := crossVec_ne_zero _ j h
+  symm
+  apply Submodule.eq_of_le_of_finrank_eq
+  · exact (Submodule.span_singleton_le_iff_mem _ _).2 hv
+  · rw [h1, finrank_span_singleton hne]
+
+
+/-! ## Polynomial (row-scaled) form and explicit coordinates -/
+
+
+
+theorem det_fin_four' {R : Type*} [CommRing R] (A : Matrix (Fin 4) (Fin 4) R) :
+    A.det = det4 (A 0 0) (A 0 1) (A 0 2) (A 0 3) (A 1 0) (A 1 1) (A 1 2) (A 1 3)
+      (A 2 0) (A 2 1) (A 2 2) (A 2 3) (A 3 0) (A 3 1) (A 3 2) (A 3 3) := by
+  rw [Matrix.det_succ_row_zero]
+  simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, Matrix.det_fin_three, Matrix.submatrix_apply]
+  simp [Fin.succAbove, Fin.lt_def, det4, det3]
+  ring
+
+/-- Polynomial (row-scaled) Morley matrix in `x = c`, `y = conj c`: row `k` of `Kf` times
+`y_k ^ (n - n/2)`. -/
+def KP {R : Type*} [CommRing R] (n : ℕ) (x y : Fin n → R) : Matrix (Fin n) (Fin (n + 1)) R :=
+  fun k j => if (j : ℕ) ≤ n / 2 then (-x k) ^ (j : ℕ) * y k ^ (n - n / 2 - j)
+    else -((-x k) ^ ((j : ℕ) - (n / 2 + 1)) * y k ^ (n - n / 2 - 1 - ((j : ℕ) - (n / 2 + 1))))
+
+/-- `aOf c = 1 / conj c`, `tOf c = - c / conj c`: the inverted lines. -/
+noncomputable def aOf {n : ℕ} (c : Fin n → ℂ) : Fin n → ℂ := fun k => 1 / conj (c k)
+noncomputable def tOf {n : ℕ} (c : Fin n → ℂ) : Fin n → ℂ := fun k => -c k / conj (c k)
+
+theorem KP_eq_scale {n : ℕ} (c : Fin n → ℂ) (hc : ∀ k, c k ≠ 0) (k : Fin n) (j : Fin (n + 1)) :
+    KP n c (fun k => conj (c k)) k j = conj (c k) ^ (n - n / 2) * Kf n (aOf c) (tOf c) k j := by
+  have hy : conj (c k) ≠ 0 := (map_ne_zero _).2 (hc k)
+  unfold KP Kf aOf tOf
+  split_ifs with h
+  · have e : conj (c k) ^ (n - n / 2) = conj (c k) ^ (n - n / 2 - j) * conj (c k) ^ (j : ℕ) := by
+      rw [← pow_add]; congr 1; omega
+    rw [e, div_pow]; field_simp
+  · have e : conj (c k) ^ (n - n / 2) = conj (c k) ^ (n - n / 2 - 1 - ((j : ℕ) - (n / 2 + 1))) *
+        conj (c k) ^ ((j : ℕ) - (n / 2 + 1)) * conj (c k) := by
+      rw [← pow_add, ← pow_succ]; congr 1; omega
+    rw [e, div_pow]; field_simp
+
+/-- Row scaling does not change the kernel: `ker KP = ker Kf` for nonzero centres. -/
+theorem KP_mulVec_eq_zero_iff {n : ℕ} (c : Fin n → ℂ) (hc : ∀ k, c k ≠ 0) (v : Fin (n + 1) → ℂ) :
+    KP n c (fun k => conj (c k)) *ᵥ v = 0 ↔ Kf n (aOf c) (tOf c) *ᵥ v = 0 := by
+  have h : ∀ k, (KP n c (fun k => conj (c k)) *ᵥ v) k =
+      conj (c k) ^ (n - n / 2) * (Kf n (aOf c) (tOf c) *ᵥ v) k := by
+    intro k
+    simp only [mulVec, dotProduct, KP_eq_scale c hc, Finset.mul_sum, mul_assoc]
+  constructor
+  · intro h0; funext k
+    have := h k; rw [h0] at this
+    exact (mul_eq_zero.1 this.symm).resolve_left (pow_ne_zero _ ((map_ne_zero _).2 (hc k)))
+  · intro h0; funext k; rw [h k, h0]; simp
+
+theorem det_fin_five' {R : Type*} [CommRing R] (A : Matrix (Fin 5) (Fin 5) R) :
+    A.det = det5 (A 0 0) (A 0 1) (A 0 2) (A 0 3) (A 0 4) (A 1 0) (A 1 1) (A 1 2) (A 1 3) (A 1 4)
+      (A 2 0) (A 2 1) (A 2 2) (A 2 3) (A 2 4) (A 3 0) (A 3 1) (A 3 2) (A 3 3) (A 3 4)
+      (A 4 0) (A 4 1) (A 4 2) (A 4 3) (A 4 4) := by
+  rw [Matrix.det_succ_row_zero]
+  simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, det_fin_four', Matrix.submatrix_apply]
+  simp [Fin.succAbove, Fin.lt_def, det5]
+  ring
+
+/-- `n = 5`: `P_0` is the `z conj z` coefficient `k3`. -/
+theorem crossVec_KP5_P0 {R : Type*} [CommRing R] (x y : Fin 5 → R) :
+    crossVec (KP 5 x y) 0 = k3 (x 0) (x 1) (x 2) (x 3) (x 4) (y 0) (y 1) (y 2) (y 3) (y 4) := by
+  simp only [crossVec, det_fin_five']
+  simp [KP, k3, det5, det4, det3]
+  ring
+
+/-- `n = 4`: the `P_2` coordinate of the cross-product kernel vector is `mD`. -/
+theorem crossVec_KP4_P2 {R : Type*} [CommRing R] (x y : Fin 4 → R) :
+    crossVec (KP 4 x y) 2 = mD (x 0) (x 1) (x 2) (x 3) (y 0) (y 1) (y 2) (y 3) := by
+  simp only [crossVec, det_fin_four']
+  simp [KP, Fin.succAbove, Fin.lt_def, mD, det4, det3]
+  ring
+
+/-- `n = 4`: the `Q_1` coordinate of the cross-product kernel vector is `-mN`. -/
+theorem crossVec_KP4_Q1 {R : Type*} [CommRing R] (x y : Fin 4 → R) :
+    crossVec (KP 4 x y) 4 = -mN (x 0) (x 1) (x 2) (x 3) (y 0) (y 1) (y 2) (y 3) := by
+  simp only [crossVec, det_fin_four']
+  simp [KP, Fin.succAbove, Fin.lt_def, mN, det4, det3]
+  ring
+
+
+/-! ## Generic: kernel of a full-rank `n × (n+1)` matrix is the span of the cross vector -/
+
+theorem ker_eq_span_crossVec {n : ℕ} (A : Matrix (Fin n) (Fin (n + 1)) ℂ) (j : Fin (n + 1))
+    (h : crossVec A j ≠ 0) :
+    LinearMap.ker A.mulVecLin = Submodule.span ℂ {crossVec A} := by
+  have hm : (A.submatrix id j.succAbove).det ≠ 0 := fun h0 => h (by simp [crossVec, h0])
+  have h1 := finrank_ker_eq_one A (by simp) j.succAbove hm
+  have hv : crossVec A ∈ LinearMap.ker A.mulVecLin := by simpa using mulVec_crossVec A
+  have hne : crossVec A ≠ 0 := fun h0 => h (by rw [h0]; rfl)
+  symm
+  apply Submodule.eq_of_le_of_finrank_eq
+  · exact (Submodule.span_singleton_le_iff_mem _ _).2 hv
+  · rw [h1, finrank_span_singleton hne]
+
+/-- Every kernel vector of the (unscaled) Morley matrix `Kf` is a multiple of the polynomial
+cross vector of `KP`, as soon as one coordinate of that cross vector is nonzero. -/
+theorem Kf_ker_smul {n : ℕ} (c : Fin n → ℂ) (hc : ∀ k, c k ≠ 0) (j : Fin (n + 1))
+    (hj : crossVec (KP n c (fun k => conj (c k))) j ≠ 0) {v : Fin (n + 1) → ℂ}
+    (hv : Kf n (aOf c) (tOf c) *ᵥ v = 0) :
+    ∃ r : ℂ, v = r • crossVec (KP n c (fun k => conj (c k))) := by
+  have hv' : v ∈ LinearMap.ker (KP n c (fun k => conj (c k))).mulVecLin := by
+    simpa using (KP_mulVec_eq_zero_iff c hc v).2 hv
+  rw [ker_eq_span_crossVec _ j hj, Submodule.mem_span_singleton] at hv'
+  obtain ⟨r, hr⟩ := hv'
+  exact ⟨r, hr.symm⟩
+
+theorem crossVec_KP_mem_ker {n : ℕ} (c : Fin n → ℂ) (hc : ∀ k, c k ≠ 0) :
+    Kf n (aOf c) (tOf c) *ᵥ crossVec (KP n c (fun k => conj (c k))) = 0 :=
+  (KP_mulVec_eq_zero_iff c hc _).1 (mulVec_crossVec _)
+
+/-! ## 3a. `n = 4`: the level point `-Q₁ / P₂` is the Miquel point -/
+
+/-- The even-level object read off a kernel vector `v` of `Kf (2m)`: `-Q_{m-1} / P_m`. -/
+noncomputable def levelPoint (m : ℕ) (v : Fin (2 * m + 1) → ℂ) : ℂ :=
+  -v ⟨2 * m, by omega⟩ / v ⟨m, by omega⟩
+
+theorem c4_ne_zero {c : Fin 4 → ℂ} (h : GenPos4 (c 0) (c 1) (c 2) (c 3)) : ∀ k, c k ≠ 0 := by
+  intro k; fin_cases k
+  exacts [h.ab.left_ne_zero, h.ab.right_ne_zero, h.ac.right_ne_zero, h.ad.right_ne_zero]
+
+/-- **Closed form at `n = 4` (equality of objects).** For four circles in general position,
+every nonzero kernel vector `v` of the Morley matrix gives `-Q₁/P₂ = miquel`. -/
+theorem levelPoint_four {c : Fin 4 → ℂ} (h : GenPos4 (c 0) (c 1) (c 2) (c 3))
+    {v : Fin 5 → ℂ} (hv : Kf 4 (aOf c) (tOf c) *ᵥ v = 0) (hv0 : v ≠ 0) :
+    levelPoint 2 v = miquel (c 0) (c 1) (c 2) (c 3) := by
+  have hc := c4_ne_zero h
+  have hD := h.mD_ne_zero
+  have h2 : crossVec (KP 4 c (fun k => conj (c k))) 2 ≠ 0 := by rw [crossVec_KP4_P2]; exact hD
+  obtain ⟨r, rfl⟩ := Kf_ker_smul c hc 2 h2 hv
+  have hr : r ≠ 0 := by rintro rfl; exact hv0 (zero_smul _ _)
+  have e2 := crossVec_KP4_P2 c (fun k => conj (c k))
+  have e4 := crossVec_KP4_Q1 c (fun k => conj (c k))
+  simp only [levelPoint, Pi.smul_apply, smul_eq_mul, miquel]
+  rw [show (⟨2 * 2, by omega⟩ : Fin 5) = 4 from rfl, show (⟨2, by omega⟩ : Fin 5) = 2 from rfl,
+    e2, e4]
+  field_simp
+
+/-- `n = 4`, existence + uniqueness: under `GenPos4` the kernel of the Morley matrix is a line. -/
+theorem Kf_four_finrank {c : Fin 4 → ℂ} (h : GenPos4 (c 0) (c 1) (c 2) (c 3)) :
+    finrank ℂ (LinearMap.ker (Kf 4 (aOf c) (tOf c)).mulVecLin) = 1 := by
+  have hc := c4_ne_zero h
+  have h2 : crossVec (KP 4 c (fun k => conj (c k))) 2 ≠ 0 := by
+    rw [crossVec_KP4_P2]; exact h.mD_ne_zero
+  have hne : crossVec (KP 4 c (fun k => conj (c k))) ≠ 0 := fun h0 => h2 (by rw [h0]; rfl)
+  have hker : LinearMap.ker (Kf 4 (aOf c) (tOf c)).mulVecLin =
+      Submodule.span ℂ {crossVec (KP 4 c (fun k => conj (c k)))} := by
+    ext v
+    rw [← ker_eq_span_crossVec _ 2 h2]
+    simp only [LinearMap.mem_ker, Matrix.mulVecLin_apply]
+    exact (KP_mulVec_eq_zero_iff c hc v).symm
+  rw [hker, finrank_span_singleton hne]
+
+
+/-! ## Plücker relation (three-term, 5×5) -/
+
+/-- Laplace expansion of a `5 × 5` determinant along its last two columns `p`, `q`; the
+`m i j` are the complementary `3 × 3` minors of the first three columns. -/
+
+def lap2 {R : Type*} [CommRing R] (m₁₂ m₁₃ m₁₄ m₁₅ m₂₃ m₂₄ m₂₅ m₃₄ m₃₅ m₄₅ p₁ p₂ p₃ p₄ p₅ q₁ q₂ q₃ q₄ q₅ : R) : R :=
+  (p₁ * q₂ - p₂ * q₁) * m₁₂ - (p₁ * q₃ - p₃ * q₁) * m₁₃ + (p₁ * q₄ - p₄ * q₁) * m₁₄ - (p₁ * q₅ - p₅ * q₁) * m₁₅ + (p₂ * q₃ - p₃ * q₂) * m₂₃ - (p₂ * q₄ - p₄ * q₂) * m₂₄ + (p₂ * q₅ - p₅ * q₂) * m₂₅ + (p₃ * q₄ - p₄ * q₃) * m₃₄ - (p₃ * q₅ - p₅ * q₃) * m₃₅ + (p₄ * q₅ - p₅ * q₄) * m₄₅
+
+theorem det5_lap2 {R : Type*} [CommRing R] (a₁ b₁ c₁ a₂ b₂ c₂ a₃ b₃ c₃ a₄ b₄ c₄ a₅ b₅ c₅ p₁ p₂ p₃ p₄ p₅ q₁ q₂ q₃ q₄ q₅ : R) :
+    det5 a₁ b₁ c₁ p₁ q₁ a₂ b₂ c₂ p₂ q₂ a₃ b₃ c₃ p₃ q₃ a₄ b₄ c₄ p₄ q₄ a₅ b₅ c₅ p₅ q₅ =
+    lap2 (det3 a₃ b₃ c₃ a₄ b₄ c₄ a₅ b₅ c₅) (det3 a₂ b₂ c₂ a₄ b₄ c₄ a₅ b₅ c₅) (det3 a₂ b₂ c₂ a₃ b₃ c₃ a₅ b₅ c₅) (det3 a₂ b₂ c₂ a₃ b₃ c₃ a₄ b₄ c₄) (det3 a₁ b₁ c₁ a₄ b₄ c₄ a₅ b₅ c₅) (det3 a₁ b₁ c₁ a₃ b₃ c₃ a₅ b₅ c₅) (det3 a₁ b₁ c₁ a₃ b₃ c₃ a₄ b₄ c₄) (det3 a₁ b₁ c₁ a₂ b₂ c₂ a₅ b₅ c₅) (det3 a₁ b₁ c₁ a₂ b₂ c₂ a₄ b₄ c₄) (det3 a₁ b₁ c₁ a₂ b₂ c₂ a₃ b₃ c₃) p₁ p₂ p₃ p₄ p₅ q₁ q₂ q₃ q₄ q₅ := by
+  unfold det5 det4 det3 lap2; ring
+
+theorem plucker_abs {R : Type*} [CommRing R] (m₁₂ m₁₃ m₁₄ m₁₅ m₂₃ m₂₄ m₂₅ m₃₄ m₃₅ m₄₅ u₁ u₂ u₃ u₄ u₅ v₁ v₂ v₃ v₄ v₅ w₁ w₂ w₃ w₄ w₅ s₁ s₂ s₃ s₄ s₅ : R)
+    (h0 : m₁₂*m₃₄ - m₁₃*m₂₄ + m₁₄*m₂₃ = 0) (h1 : m₁₂*m₃₅ - m₁₃*m₂₅ + m₁₅*m₂₃ = 0) (h2 : m₁₂*m₄₅ - m₁₄*m₂₅ + m₁₅*m₂₄ = 0) (h3 : m₁₃*m₄₅ - m₁₄*m₃₅ + m₁₅*m₃₄ = 0) (h4 : m₂₃*m₄₅ - m₂₄*m₃₅ + m₂₅*m₃₄ = 0) :
+    lap2 m₁₂ m₁₃ m₁₄ m₁₅ m₂₃ m₂₄ m₂₅ m₃₄ m₃₅ m₄₅ u₁ u₂ u₃ u₄ u₅ v₁ v₂ v₃ v₄ v₅ * lap2 m₁₂ m₁₃ m₁₄ m₁₅ m₂₃ m₂₄ m₂₅ m₃₄ m₃₅ m₄₅ w₁ w₂ w₃ w₄ w₅ s₁ s₂ s₃ s₄ s₅ - lap2 m₁₂ m₁₃ m₁₄ m₁₅ m₂₃ m₂₄ m₂₅ m₃₄ m₃₅ m₄₅ u₁ u₂ u₃ u₄ u₅ w₁ w₂ w₃ w₄ w₅ * lap2 m₁₂ m₁₃ m₁₄ m₁₅ m₂₃ m₂₄ m₂₅ m₃₄ m₃₅ m₄₅ v₁ v₂ v₃ v₄ v₅ s₁ s₂ s₃ s₄ s₅ + lap2 m₁₂ m₁₃ m₁₄ m₁₅ m₂₃ m₂₄ m₂₅ m₃₄ m₃₅ m₄₅ u₁ u₂ u₃ u₄ u₅ s₁ s₂ s₃ s₄ s₅ * lap2 m₁₂ m₁₃ m₁₄ m₁₅ m₂₃ m₂₄ m₂₅ m₃₄ m₃₅ m₄₅ v₁ v₂ v₃ v₄ v₅ w₁ w₂ w₃ w₄ w₅ = 0 := by
+  unfold lap2
+  linear_combination (-s₁*u₂*v₃*w₄ + s₁*u₂*v₄*w₃ + s₁*u₃*v₂*w₄ - s₁*u₃*v₄*w₂ - s₁*u₄*v₂*w₃ + s₁*u₄*v₃*w₂ + s₂*u₁*v₃*w₄ - s₂*u₁*v₄*w₃ - s₂*u₃*v₁*w₄ + s₂*u₃*v₄*w₁ + s₂*u₄*v₁*w₃ - s₂*u₄*v₃*w₁ - s₃*u₁*v₂*w₄ + s₃*u₁*v₄*w₂ + s₃*u₂*v₁*w₄ - s₃*u₂*v₄*w₁ - s₃*u₄*v₁*w₂ + s₃*u₄*v₂*w₁ + s₄*u₁*v₂*w₃ - s₄*u₁*v₃*w₂ - s₄*u₂*v₁*w₃ + s₄*u₂*v₃*w₁ + s₄*u₃*v₁*w₂ - s₄*u₃*v₂*w₁) * h0 + (s₁*u₂*v₃*w₅ - s₁*u₂*v₅*w₃ - s₁*u₃*v₂*w₅ + s₁*u₃*v₅*w₂ + s₁*u₅*v₂*w₃ - s₁*u₅*v₃*w₂ - s₂*u₁*v₃*w₅ + s₂*u₁*v₅*w₃ + s₂*u₃*v₁*w₅ - s₂*u₃*v₅*w₁ - s₂*u₅*v₁*w₃ + s₂*u₅*v₃*w₁ + s₃*u₁*v₂*w₅ - s₃*u₁*v₅*w₂ - s₃*u₂*v₁*w₅ + s₃*u₂*v₅*w₁ + s₃*u₅*v₁*w₂ - s₃*u₅*v₂*w₁ - s₅*u₁*v₂*w₃ + s₅*u₁*v₃*w₂ + s₅*u₂*v₁*w₃ - s₅*u₂*v₃*w₁ - s₅*u₃*v₁*w₂ + s₅*u₃*v₂*w₁) * h1 + (-s₁*u₂*v₄*w₅ + s₁*u₂*v₅*w₄ + s₁*u₄*v₂*w₅ - s₁*u₄*v₅*w₂ - s₁*u₅*v₂*w₄ + s₁*u₅*v₄*w₂ + s₂*u₁*v₄*w₅ - s₂*u₁*v₅*w₄ - s₂*u₄*v₁*w₅ + s₂*u₄*v₅*w₁ + s₂*u₅*v₁*w₄ - s₂*u₅*v₄*w₁ - s₄*u₁*v₂*w₅ + s₄*u₁*v₅*w₂ + s₄*u₂*v₁*w₅ - s₄*u₂*v₅*w₁ - s₄*u₅*v₁*w₂ + s₄*u₅*v₂*w₁ + s₅*u₁*v₂*w₄ - s₅*u₁*v₄*w₂ - s₅*u₂*v₁*w₄ + s₅*u₂*v₄*w₁ + s₅*u₄*v₁*w₂ - s₅*u₄*v₂*w₁) * h2 + (s₁*u₃*v₄*w₅ - s₁*u₃*v₅*w₄ - s₁*u₄*v₃*w₅ + s₁*u₄*v₅*w₃ + s₁*u₅*v₃*w₄ - s₁*u₅*v₄*w₃ - s₃*u₁*v₄*w₅ + s₃*u₁*v₅*w₄ + s₃*u₄*v₁*w₅ - s₃*u₄*v₅*w₁ - s₃*u₅*v₁*w₄ + s₃*u₅*v₄*w₁ + s₄*u₁*v₃*w₅ - s₄*u₁*v₅*w₃ - s₄*u₃*v₁*w₅ + s₄*u₃*v₅*w₁ + s₄*u₅*v₁*w₃ - s₄*u₅*v₃*w₁ - s₅*u₁*v₃*w₄ + s₅*u₁*v₄*w₃ + s₅*u₃*v₁*w₄ - s₅*u₃*v₄*w₁ - s₅*u₄*v₁*w₃ + s₅*u₄*v₃*w₁) * h3 + (-s₂*u₃*v₄*w₅ + s₂*u₃*v₅*w₄ + s₂*u₄*v₃*w₅ - s₂*u₄*v₅*w₃ - s₂*u₅*v₃*w₄ + s₂*u₅*v₄*w₃ + s₃*u₂*v₄*w₅ - s₃*u₂*v₅*w₄ - s₃*u₄*v₂*w₅ + s₃*u₄*v₅*w₂ + s₃*u₅*v₂*w₄ - s₃*u₅*v₄*w₂ - s₄*u₂*v₃*w₅ + s₄*u₂*v₅*w₃ + s₄*u₃*v₂*w₅ - s₄*u₃*v₅*w₂ - s₄*u₅*v₂*w₃ + s₄*u₅*v₃*w₂ + s₅*u₂*v₃*w₄ - s₅*u₂*v₄*w₃ - s₅*u₃*v₂*w₄ + s₅*u₃*v₄*w₂ + s₅*u₄*v₂*w₃ - s₅*u₄*v₃*w₂) * h4
+
+/-- Three-term Plücker relation for `5 × 5` determinants sharing three columns. -/
+theorem plucker5 {R : Type*} [CommRing R] (a₁ b₁ c₁ a₂ b₂ c₂ a₃ b₃ c₃ a₄ b₄ c₄ a₅ b₅ c₅ u₁ u₂ u₃ u₄ u₅ v₁ v₂ v₃ v₄ v₅ w₁ w₂ w₃ w₄ w₅ s₁ s₂ s₃ s₄ s₅ : R) :
+    (det5 a₁ b₁ c₁ u₁ v₁ a₂ b₂ c₂ u₂ v₂ a₃ b₃ c₃ u₃ v₃ a₄ b₄ c₄ u₄ v₄ a₅ b₅ c₅ u₅ v₅) * (det5 a₁ b₁ c₁ w₁ s₁ a₂ b₂ c₂ w₂ s₂ a₃ b₃ c₃ w₃ s₃ a₄ b₄ c₄ w₄ s₄ a₅ b₅ c₅ w₅ s₅) - (det5 a₁ b₁ c₁ u₁ w₁ a₂ b₂ c₂ u₂ w₂ a₃ b₃ c₃ u₃ w₃ a₄ b₄ c₄ u₄ w₄ a₅ b₅ c₅ u₅ w₅) * (det5 a₁ b₁ c₁ v₁ s₁ a₂ b₂ c₂ v₂ s₂ a₃ b₃ c₃ v₃ s₃ a₄ b₄ c₄ v₄ s₄ a₅ b₅ c₅ v₅ s₅) + (det5 a₁ b₁ c₁ u₁ s₁ a₂ b₂ c₂ u₂ s₂ a₃ b₃ c₃ u₃ s₃ a₄ b₄ c₄ u₄ s₄ a₅ b₅ c₅ u₅ s₅) * (det5 a₁ b₁ c₁ v₁ w₁ a₂ b₂ c₂ v₂ w₂ a₃ b₃ c₃ v₃ w₃ a₄ b₄ c₄ v₄ w₄ a₅ b₅ c₅ v₅ w₅) = 0 := by
+  simp only [det5_lap2]
+  apply plucker_abs <;> (unfold det3; ring)
+
+section Five
+variable {R : Type*} [CommRing R]
+
+/-- The determinant `det5 (xy, x²y, xy², y³, y²)` (the `Q₂` coordinate at `n = 5`). -/
+def kA57 (x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ : R) : R :=
+  det5 (x₁ * y₁) (x₁ ^ 2 * y₁) (x₁ * y₁ ^ 2) (y₁ ^ 3) (y₁ ^ 2)
+    (x₂ * y₂) (x₂ ^ 2 * y₂) (x₂ * y₂ ^ 2) (y₂ ^ 3) (y₂ ^ 2)
+    (x₃ * y₃) (x₃ ^ 2 * y₃) (x₃ * y₃ ^ 2) (y₃ ^ 3) (y₃ ^ 2)
+    (x₄ * y₄) (x₄ ^ 2 * y₄) (x₄ * y₄ ^ 2) (y₄ ^ 3) (y₄ ^ 2)
+    (x₅ * y₅) (x₅ ^ 2 * y₅) (x₅ * y₅ ^ 2) (y₅ ^ 3) (y₅ ^ 2)
+
+/-- The determinant `det5 (xy, x²y, xy², x³, x²)`. -/
+def kA46 (x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ : R) : R :=
+  det5 (x₁ * y₁) (x₁ ^ 2 * y₁) (x₁ * y₁ ^ 2) (x₁ ^ 3) (x₁ ^ 2)
+    (x₂ * y₂) (x₂ ^ 2 * y₂) (x₂ * y₂ ^ 2) (x₂ ^ 3) (x₂ ^ 2)
+    (x₃ * y₃) (x₃ ^ 2 * y₃) (x₃ * y₃ ^ 2) (x₃ ^ 3) (x₃ ^ 2)
+    (x₄ * y₄) (x₄ ^ 2 * y₄) (x₄ * y₄ ^ 2) (x₄ ^ 3) (x₄ ^ 2)
+    (x₅ * y₅) (x₅ ^ 2 * y₅) (x₅ * y₅ ^ 2) (x₅ ^ 3) (x₅ ^ 2)
+
+theorem map_kA57 {S : Type*} [CommRing S] (f : R →+* S) (x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ : R) :
+    f (kA57 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅) =
+      kA57 (f x₁) (f x₂) (f x₃) (f x₄) (f x₅) (f y₁) (f y₂) (f y₃) (f y₄) (f y₅) := by
+  simp [kA57, map_det5]
+
+theorem kA57_swap (x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ : R) :
+    kA57 y₁ y₂ y₃ y₄ y₅ x₁ x₂ x₃ x₄ x₅ = -kA46 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ := by
+  unfold kA57 kA46 det5 det4 det3; ring
+
+/-- The Clifford-circle discriminant identity `k0 k3 - k1 k2 = A46 · A57` (Plücker). -/
+theorem k0k3_sub_k1k2 (x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ : R) :
+    k0 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ * k3 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ -
+      k1 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ * k2 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ =
+    kA46 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ * kA57 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ := by
+  have h := plucker5 (x₁ * y₁) (x₁ ^ 2 * y₁) (x₁ * y₁ ^ 2) (x₂ * y₂) (x₂ ^ 2 * y₂) (x₂ * y₂ ^ 2)
+    (x₃ * y₃) (x₃ ^ 2 * y₃) (x₃ * y₃ ^ 2) (x₄ * y₄) (x₄ ^ 2 * y₄) (x₄ * y₄ ^ 2)
+    (x₅ * y₅) (x₅ ^ 2 * y₅) (x₅ * y₅ ^ 2)
+    (x₁ ^ 3) (x₂ ^ 3) (x₃ ^ 3) (x₄ ^ 3) (x₅ ^ 3) (y₁ ^ 3) (y₂ ^ 3) (y₃ ^ 3) (y₄ ^ 3) (y₅ ^ 3)
+    (x₁ ^ 2) (x₂ ^ 2) (x₃ ^ 2) (x₄ ^ 2) (x₅ ^ 2) (y₁ ^ 2) (y₂ ^ 2) (y₃ ^ 2) (y₄ ^ 2) (y₅ ^ 2)
+  have hk1 : det5 (x₁ * y₁) (x₁ ^ 2 * y₁) (x₁ * y₁ ^ 2) (y₁ ^ 3) (x₁ ^ 2)
+      (x₂ * y₂) (x₂ ^ 2 * y₂) (x₂ * y₂ ^ 2) (y₂ ^ 3) (x₂ ^ 2)
+      (x₃ * y₃) (x₃ ^ 2 * y₃) (x₃ * y₃ ^ 2) (y₃ ^ 3) (x₃ ^ 2)
+      (x₄ * y₄) (x₄ ^ 2 * y₄) (x₄ * y₄ ^ 2) (y₄ ^ 3) (x₄ ^ 2)
+      (x₅ * y₅) (x₅ ^ 2 * y₅) (x₅ * y₅ ^ 2) (y₅ ^ 3) (x₅ ^ 2) =
+      -k1 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ := by
+    unfold k1 det5 det4 det3; ring
+  rw [hk1] at h
+  unfold k0 k2 k3 kA46 kA57
+  linear_combination h
+
+theorem crossVec_KP5_Q0 (x y : Fin 5 → R) :
+    crossVec (KP 5 x y) 3 = k1 (x 0) (x 1) (x 2) (x 3) (x 4) (y 0) (y 1) (y 2) (y 3) (y 4) := by
+  simp only [crossVec, det_fin_five']
+  simp [KP, Fin.succAbove, Fin.lt_def, k1, det5, det4, det3]
+  ring
+
+theorem crossVec_KP5_Q2 (x y : Fin 5 → R) :
+    crossVec (KP 5 x y) 5 = kA57 (x 0) (x 1) (x 2) (x 3) (x 4) (y 0) (y 1) (y 2) (y 3) (y 4) := by
+  simp only [crossVec, det_fin_five']
+  simp [KP, Fin.succAbove, Fin.lt_def, kA57, det5, det4, det3]
+  ring
+
+end Five
+
+/-! ## 3b. `n = 5`: the kernel circle is the Clifford circle -/
+
+/-- The odd-level object read off a kernel vector `v` of `Kf n` (`n = 2m+1`; coordinates
+`P₀ = v 0`, `Q₀ = v (m+1)`, `Q_m = v (2m+1)`): the generalized circle
+`|P₀|² z z̄ - conj P₀ Q₀ z - P₀ conj Q₀ z̄ + |Q₀|² - |Q_m|² = 0`
+(centre `conj Q₀ / conj P₀`, radius `|Q_m / P₀|`; invariant under `v ↦ r v`). -/
+noncomputable def oddCircleEq (m : ℕ) (v : Fin (2 * m + 2) → ℂ) (z : ℂ) : ℂ :=
+  conj (v 0) * v 0 * z * conj z - conj (v 0) * v ⟨m + 1, by omega⟩ * z -
+    v 0 * conj (v ⟨m + 1, by omega⟩) * conj z +
+    v ⟨m + 1, by omega⟩ * conj (v ⟨m + 1, by omega⟩) - v (Fin.last _) * conj (v (Fin.last _))
+
+/-- The even-level object read off a kernel vector `v` of `Kf n` (`n = 2m`): `-Q_{m-1} / P_m`. -/
+noncomputable def levelPointN (n : ℕ) (v : Fin (n + 1) → ℂ) : ℂ :=
+  -v (Fin.last n) / v ⟨n / 2, by omega⟩
+
+theorem levelPointN_four {c : Fin 4 → ℂ} (h : GenPos4 (c 0) (c 1) (c 2) (c 3))
+    {v : Fin 5 → ℂ} (hv : Kf 4 (aOf c) (tOf c) *ᵥ v = 0) (hv0 : v ≠ 0) :
+    levelPointN 4 v = miquel (c 0) (c 1) (c 2) (c 3) :=
+  levelPoint_four h hv hv0
+
+/-- The polynomial identity behind the `n = 5` closed form:
+`oddCircleEq (cross vector) z = k3 · cliffordEq z`, with no hypothesis. -/
+theorem oddCircleEq_five_cross (c : Fin 5 → ℂ) (z : ℂ) :
+    oddCircleEq 2 (crossVec (KP 5 c (fun k => conj (c k)))) z =
+      k3 (c 0) (c 1) (c 2) (c 3) (c 4) (conj (c 0)) (conj (c 1)) (conj (c 2)) (conj (c 3))
+        (conj (c 4)) * cliffordEq (c 0) (c 1) (c 2) (c 3) (c 4) z := by
+  have e3 : (⟨2 + 1, by omega⟩ : Fin 6) = 3 := rfl
+  have e5 : (Fin.last (2 * 2 + 1) : Fin 6) = 5 := rfl
+  simp only [oddCircleEq, e3, e5, crossVec_KP5_P0, crossVec_KP5_Q0, crossVec_KP5_Q2]
+  have c3 : ∀ x₁ x₂ x₃ x₄ x₅ : ℂ,
+      conj (k3 x₁ x₂ x₃ x₄ x₅ (conj x₁) (conj x₂) (conj x₃) (conj x₄) (conj x₅)) =
+      k3 x₁ x₂ x₃ x₄ x₅ (conj x₁) (conj x₂) (conj x₃) (conj x₄) (conj x₅) := by
+    intros; rw [map_k3]; simp only [starRingEnd_self_apply]; exact k3_swap _ _ _ _ _ _ _ _ _ _
+  have c1 : ∀ x₁ x₂ x₃ x₄ x₅ : ℂ,
+      conj (k1 x₁ x₂ x₃ x₄ x₅ (conj x₁) (conj x₂) (conj x₃) (conj x₄) (conj x₅)) =
+      k2 x₁ x₂ x₃ x₄ x₅ (conj x₁) (conj x₂) (conj x₃) (conj x₄) (conj x₅) := by
+    intros; rw [map_k1]; simp only [starRingEnd_self_apply]; rw [k2_swap]
+  have cA : ∀ x₁ x₂ x₃ x₄ x₅ : ℂ,
+      conj (kA57 x₁ x₂ x₃ x₄ x₅ (conj x₁) (conj x₂) (conj x₃) (conj x₄) (conj x₅)) =
+      -kA46 x₁ x₂ x₃ x₄ x₅ (conj x₁) (conj x₂) (conj x₃) (conj x₄) (conj x₅) := by
+    intros; rw [map_kA57]; simp only [starRingEnd_self_apply]; exact kA57_swap _ _ _ _ _ _ _ _ _ _
+  rw [c3, c1, cA, cliffordEq, kK_expand]
+  linear_combination -k0k3_sub_k1k2 (c 0) (c 1) (c 2) (c 3) (c 4) (conj (c 0)) (conj (c 1))
+    (conj (c 2)) (conj (c 3)) (conj (c 4))
+
+/-- **Closed form at `n = 5` (membership equivalence).** If the Clifford circle is
+non-degenerate (`CliffordNondeg`, i.e. `P₀ = k3 ≠ 0`), every nonzero kernel vector `v` of the
+Morley matrix defines the Clifford circle: `oddCircleEq 2 v z = 0 ↔ cliffordEq … z = 0`. -/
+theorem oddCircle_five {c : Fin 5 → ℂ} (hc : ∀ k, c k ≠ 0)
+    (hk : CliffordNondeg (c 0) (c 1) (c 2) (c 3) (c 4))
+    {v : Fin 6 → ℂ} (hv : Kf 5 (aOf c) (tOf c) *ᵥ v = 0) (hv0 : v ≠ 0) (z : ℂ) :
+    oddCircleEq 2 v z = 0 ↔ cliffordEq (c 0) (c 1) (c 2) (c 3) (c 4) z = 0 := by
+  have h0 : crossVec (KP 5 c (fun k => conj (c k))) 0 ≠ 0 := by rw [crossVec_KP5_P0]; exact hk
+  obtain ⟨r, rfl⟩ := Kf_ker_smul c hc 0 h0 hv
+  have hr : r ≠ 0 := by rintro rfl; exact hv0 (zero_smul _ _)
+  have hr' : conj r ≠ 0 := (map_ne_zero _).2 hr
+  have hs : oddCircleEq 2 (r • crossVec (KP 5 c (fun k => conj (c k)))) z =
+      r * conj r * oddCircleEq 2 (crossVec (KP 5 c (fun k => conj (c k)))) z := by
+    simp only [oddCircleEq, Pi.smul_apply, smul_eq_mul, map_mul]; ring
+  have hk' : k3 (c 0) (c 1) (c 2) (c 3) (c 4) (conj (c 0)) (conj (c 1)) (conj (c 2)) (conj (c 3))
+      (conj (c 4)) ≠ 0 := hk
+  rw [hs, oddCircleEq_five_cross]
+  simp [hr, hk']
+
+/-- In the degenerate case `k3 = 0` the cross-vector circle equation vanishes identically:
+the kernel then carries the *line* `k0 - z k1 - z̄ k2 = 0` only through `k0`, which is not a
+kernel coordinate. (So the kernel form needs `P₀ ≠ 0`.) -/
+theorem oddCircleEq_five_degenerate (c : Fin 5 → ℂ)
+    (hk : ¬ CliffordNondeg (c 0) (c 1) (c 2) (c 3) (c 4)) (z : ℂ) :
+    oddCircleEq 2 (crossVec (KP 5 c (fun k => conj (c k)))) z = 0 := by
+  rw [oddCircleEq_five_cross, not_not.1 hk, zero_mul]
+
+/-- **Step `4 ⟹ 5` in kernel language.** Each of the five level-4 points (`miquel` of a
+4-subfamily) lies on the kernel circle of the five circles. -/
+theorem step_four_five {c : Fin 5 → ℂ} (h : GenPos5 (c 0) (c 1) (c 2) (c 3) (c 4))
+    (hk : CliffordNondeg (c 0) (c 1) (c 2) (c 3) (c 4))
+    {v : Fin 6 → ℂ} (hv : Kf 5 (aOf c) (tOf c) *ᵥ v = 0) (hv0 : v ≠ 0) :
+    ∀ z ∈ ({miquel (c 0) (c 1) (c 2) (c 3), miquel (c 0) (c 1) (c 2) (c 4),
+      miquel (c 0) (c 1) (c 3) (c 4), miquel (c 0) (c 2) (c 3) (c 4),
+      miquel (c 1) (c 2) (c 3) (c 4)} : Set ℂ), oddCircleEq 2 v z = 0 := by
+  have hc : ∀ k, c k ≠ 0 := by
+    intro k; fin_cases k
+    exacts [h.ab.left_ne_zero, h.ab.right_ne_zero, h.ac.right_ne_zero, h.ad.right_ne_zero,
+      h.ae.right_ne_zero]
+  intro z hz
+  exact (oddCircle_five hc hk hv hv0 z).2 (clifford_points_on h z hz)
+
+/-! ## 4. Step shape: bordering -/
+
+/-- Even `n = 2m → 2m+1`: `Kf (2m+1)` is `Kf (2m)` bordered by one new row (circle `2m`) and
+one new **last** column (`Q_m`). -/
+theorem Kf_border_even (m : ℕ) (a t : Fin (2 * m + 1) → ℂ) :
+    (Kf (2 * m + 1) a t).submatrix Fin.castSucc Fin.castSucc =
+      Kf (2 * m) (a ∘ Fin.castSucc) (t ∘ Fin.castSucc) := by
+  ext k j
+  have e : (2 * m + 1) / 2 = m := by omega
+  have e' : 2 * m / 2 = m := by omega
+  simp only [Matrix.submatrix_apply, Kf, Fin.val_castSucc, Function.comp_apply, e, e']
+
+/-- Odd `n = 2m+1 → 2m+2`: `Kf (2m+2)` is `Kf (2m+1)` bordered by one new row and one new
+column `P_{m+1}`, inserted at position `m+1` (between the `P`- and `Q`-blocks). -/
+theorem Kf_border_odd (m : ℕ) (a t : Fin (2 * m + 2) → ℂ) :
+    (Kf (2 * m + 2) a t).submatrix Fin.castSucc (Fin.succAbove ⟨m + 1, by omega⟩) =
+      Kf (2 * m + 1) (a ∘ Fin.castSucc) (t ∘ Fin.castSucc) := by
+  ext k j
+  have e : (2 * m + 2) / 2 = m + 1 := by omega
+  have e' : (2 * m + 1) / 2 = m := by omega
+  simp only [Matrix.submatrix_apply, Kf, Function.comp_apply, e, e']
+  rcases Nat.lt_or_ge (j : ℕ) (m + 1) with hj | hj
+  · have hs : ((Fin.succAbove ⟨m + 1, by omega⟩ j : Fin _) : ℕ) = j := by
+      rw [Fin.succAbove_of_castSucc_lt _ _ (by simp [Fin.lt_def]; omega)]; simp
+    rw [hs, if_pos (by omega), if_pos (by omega)]
+  · have hs : ((Fin.succAbove ⟨m + 1, by omega⟩ j : Fin _) : ℕ) = j + 1 := by
+      rw [Fin.succAbove_of_le_castSucc _ _ (by simp [Fin.le_def]; omega)]; simp
+    rw [hs, if_neg (by omega), if_neg (by omega)]
+    congr 2; omega
+
+/-- The odd-to-even step lemma that would give `C_{2m+1} ⟹ C_{2m+2}` in kernel language
+(statement only; **not proved**, numerically true for `m = 2, 3`): the level point of
+`2m+2` circles lies on the kernel circle of every `2m+1`-subfamily. -/
+def StepEven (m : ℕ) : Prop :=
+  ∀ c : Fin (2 * m + 2) → ℂ, (∀ k, c k ≠ 0) →
+    crossVec (KP (2 * m + 2) c (fun k => conj (c k))) ⟨m + 1, by omega⟩ ≠ 0 →
+    ∀ i : Fin (2 * m + 2),
+      oddCircleEq m (crossVec (KP (2 * m + 1) (c ∘ i.succAbove)
+          (fun k => conj ((c ∘ i.succAbove) k))))
+        (levelPointN (2 * m + 2) (crossVec (KP (2 * m + 2) c (fun k => conj (c k))))) = 0
+
+/-- The even-to-odd step lemma (`C_{2m} ⟹ C_{2m+1}`; statement only, **proved for `m = 2`**
+in the form `step_four_five`): every level point of a `2m`-subfamily lies on the kernel
+circle of the `2m+1` circles. -/
+def StepOdd (m : ℕ) : Prop :=
+  ∀ c : Fin (2 * m + 1) → ℂ, (∀ k, c k ≠ 0) →
+    ∀ i : Fin (2 * m + 1),
+      crossVec (KP (2 * m) (c ∘ i.succAbove) (fun k => conj ((c ∘ i.succAbove) k)))
+          ⟨m, by omega⟩ ≠ 0 →
+      oddCircleEq m (crossVec (KP (2 * m + 1) c (fun k => conj (c k))))
+        (levelPointN (2 * m) (crossVec (KP (2 * m) (c ∘ i.succAbove)
+          (fun k => conj ((c ∘ i.succAbove) k))))) = 0
+
+end Clifford.MorleyKernel
+
+/-! # Paper L / J5: `StepEven 2`
+
+The file reproduces `scratch/MorleyKernel.lean` verbatim above (that scratch file has no
+`.olean`, so it cannot be imported); everything below is new. -/
+
+namespace Clifford.MorleyKernel
+open Complex ComplexConjugate Matrix
+
+section Rel
+theorem rowRel1 {R : Type*} [CommRing R] (x0 x1 x2 x3 x4 y0 y1 y2 y3 y4 v0 v1 v2 v3 v4 v5 v6 : R)
+    (h0 : y0^3*v0 - x0*y0^2*v1 + x0^2*y0*v2 - x0^3*v3 - y0^2*v4 + x0*y0*v5 - x0^2*v6 = 0)
+    (h1 : y1^3*v0 - x1*y1^2*v1 + x1^2*y1*v2 - x1^3*v3 - y1^2*v4 + x1*y1*v5 - x1^2*v6 = 0)
+    (h2 : y2^3*v0 - x2*y2^2*v1 + x2^2*y2*v2 - x2^3*v3 - y2^2*v4 + x2*y2*v5 - x2^2*v6 = 0)
+    (h3 : y3^3*v0 - x3*y3^2*v1 + x3^2*y3*v2 - x3^3*v3 - y3^2*v4 + x3*y3*v5 - x3^2*v6 = 0)
+    (h4 : y4^3*v0 - x4*y4^2*v1 + x4^2*y4*v2 - x4^3*v3 - y4^2*v4 + x4*y4*v5 - x4^2*v6 = 0) :
+    -k0 x0 x1 x2 x3 x4 y0 y1 y2 y3 y4 * v3 + kA57 x0 x1 x2 x3 x4 y0 y1 y2 y3 y4 * v4 - k1 x0 x1 x2 x3 x4 y0 y1 y2 y3 y4 * v6 = 0 := by
+  unfold k0 k1 kA57
+  linear_combination (norm := (simp only [det5, det4, det3]; ring1)) (det4 ((y1)^3) (-(x1)*(y1)^2) ((x1)^2*(y1)) ((x1)*(y1)) ((y2)^3) (-(x2)*(y2)^2) ((x2)^2*(y2)) ((x2)*(y2)) ((y3)^3) (-(x3)*(y3)^2) ((x3)^2*(y3)) ((x3)*(y3)) ((y4)^3) (-(x4)*(y4)^2) ((x4)^2*(y4)) ((x4)*(y4))) * h0 + -(det4 ((y0)^3) (-(x0)*(y0)^2) ((x0)^2*(y0)) ((x0)*(y0)) ((y2)^3) (-(x2)*(y2)^2) ((x2)^2*(y2)) ((x2)*(y2)) ((y3)^3) (-(x3)*(y3)^2) ((x3)^2*(y3)) ((x3)*(y3)) ((y4)^3) (-(x4)*(y4)^2) ((x4)^2*(y4)) ((x4)*(y4))) * h1 + (det4 ((y0)^3) (-(x0)*(y0)^2) ((x0)^2*(y0)) ((x0)*(y0)) ((y1)^3) (-(x1)*(y1)^2) ((x1)^2*(y1)) ((x1)*(y1)) ((y3)^3) (-(x3)*(y3)^2) ((x3)^2*(y3)) ((x3)*(y3)) ((y4)^3) (-(x4)*(y4)^2) ((x4)^2*(y4)) ((x4)*(y4))) * h2 + -(det4 ((y0)^3) (-(x0)*(y0)^2) ((x0)^2*(y0)) ((x0)*(y0)) ((y1)^3) (-(x1)*(y1)^2) ((x1)^2*(y1)) ((x1)*(y1)) ((y2)^3) (-(x2)*(y2)^2) ((x2)^2*(y2)) ((x2)*(y2)) ((y4)^3) (-(x4)*(y4)^2) ((x4)^2*(y4)) ((x4)*(y4))) * h3 + (det4 ((y0)^3) (-(x0)*(y0)^2) ((x0)^2*(y0)) ((x0)*(y0)) ((y1)^3) (-(x1)*(y1)^2) ((x1)^2*(y1)) ((x1)*(y1)) ((y2)^3) (-(x2)*(y2)^2) ((x2)^2*(y2)) ((x2)*(y2)) ((y3)^3) (-(x3)*(y3)^2) ((x3)^2*(y3)) ((x3)*(y3))) * h4
+
+theorem rowRel2 {R : Type*} [CommRing R] (x0 x1 x2 x3 x4 y0 y1 y2 y3 y4 v0 v1 v2 v3 v4 v5 v6 : R)
+    (h0 : y0^3*v0 - x0*y0^2*v1 + x0^2*y0*v2 - x0^3*v3 - y0^2*v4 + x0*y0*v5 - x0^2*v6 = 0)
+    (h1 : y1^3*v0 - x1*y1^2*v1 + x1^2*y1*v2 - x1^3*v3 - y1^2*v4 + x1*y1*v5 - x1^2*v6 = 0)
+    (h2 : y2^3*v0 - x2*y2^2*v1 + x2^2*y2*v2 - x2^3*v3 - y2^2*v4 + x2*y2*v5 - x2^2*v6 = 0)
+    (h3 : y3^3*v0 - x3*y3^2*v1 + x3^2*y3*v2 - x3^3*v3 - y3^2*v4 + x3*y3*v5 - x3^2*v6 = 0)
+    (h4 : y4^3*v0 - x4*y4^2*v1 + x4^2*y4*v2 - x4^3*v3 - y4^2*v4 + x4*y4*v5 - x4^2*v6 = 0) :
+    -kA57 x0 x1 x2 x3 x4 y0 y1 y2 y3 y4 * v0 + k2 x0 x1 x2 x3 x4 y0 y1 y2 y3 y4 * v3 + k3 x0 x1 x2 x3 x4 y0 y1 y2 y3 y4 * v6 = 0 := by
+  unfold k2 k3 kA57
+  linear_combination (norm := (simp only [det5, det4, det3]; ring1)) (det4 (-(x1)*(y1)^2) ((x1)^2*(y1)) (-(y1)^2) ((x1)*(y1)) (-(x2)*(y2)^2) ((x2)^2*(y2)) (-(y2)^2) ((x2)*(y2)) (-(x3)*(y3)^2) ((x3)^2*(y3)) (-(y3)^2) ((x3)*(y3)) (-(x4)*(y4)^2) ((x4)^2*(y4)) (-(y4)^2) ((x4)*(y4))) * h0 + -(det4 (-(x0)*(y0)^2) ((x0)^2*(y0)) (-(y0)^2) ((x0)*(y0)) (-(x2)*(y2)^2) ((x2)^2*(y2)) (-(y2)^2) ((x2)*(y2)) (-(x3)*(y3)^2) ((x3)^2*(y3)) (-(y3)^2) ((x3)*(y3)) (-(x4)*(y4)^2) ((x4)^2*(y4)) (-(y4)^2) ((x4)*(y4))) * h1 + (det4 (-(x0)*(y0)^2) ((x0)^2*(y0)) (-(y0)^2) ((x0)*(y0)) (-(x1)*(y1)^2) ((x1)^2*(y1)) (-(y1)^2) ((x1)*(y1)) (-(x3)*(y3)^2) ((x3)^2*(y3)) (-(y3)^2) ((x3)*(y3)) (-(x4)*(y4)^2) ((x4)^2*(y4)) (-(y4)^2) ((x4)*(y4))) * h2 + -(det4 (-(x0)*(y0)^2) ((x0)^2*(y0)) (-(y0)^2) ((x0)*(y0)) (-(x1)*(y1)^2) ((x1)^2*(y1)) (-(y1)^2) ((x1)*(y1)) (-(x2)*(y2)^2) ((x2)^2*(y2)) (-(y2)^2) ((x2)*(y2)) (-(x4)*(y4)^2) ((x4)^2*(y4)) (-(y4)^2) ((x4)*(y4))) * h3 + (det4 (-(x0)*(y0)^2) ((x0)^2*(y0)) (-(y0)^2) ((x0)*(y0)) (-(x1)*(y1)^2) ((x1)^2*(y1)) (-(y1)^2) ((x1)*(y1)) (-(x2)*(y2)^2) ((x2)^2*(y2)) (-(y2)^2) ((x2)*(y2)) (-(x3)*(y3)^2) ((x3)^2*(y3)) (-(y3)^2) ((x3)*(y3))) * h4
+
+end Rel
+
+/-- Row `k` of `KP 6 x y` applied to its own cross vector. -/
+theorem KP6_row {R : Type*} [CommRing R] (x y : Fin 6 → R) (k : Fin 6) :
+    y k ^ 3 * crossVec (KP 6 x y) 0 - x k * y k ^ 2 * crossVec (KP 6 x y) 1 +
+      x k ^ 2 * y k * crossVec (KP 6 x y) 2 - x k ^ 3 * crossVec (KP 6 x y) 3 -
+      y k ^ 2 * crossVec (KP 6 x y) 4 + x k * y k * crossVec (KP 6 x y) 5 -
+      x k ^ 2 * crossVec (KP 6 x y) 6 = 0 := by
+  have h := congrFun (mulVec_crossVec (KP 6 x y)) k
+  simp only [mulVec, dotProduct, Fin.sum_univ_succ, Fin.sum_univ_zero, Pi.zero_apply] at h
+  simp [KP, Fin.succ] at h
+  linear_combination h
+
+theorem det6_expand {R : Type*} [CommRing R] (A : Matrix (Fin 6) (Fin 6) R) :
+    A.det = A 0 0 * (A.submatrix Fin.succ (Fin.succAbove 0)).det
+      - A 0 1 * (A.submatrix Fin.succ (Fin.succAbove 1)).det
+      + A 0 2 * (A.submatrix Fin.succ (Fin.succAbove 2)).det
+      - A 0 3 * (A.submatrix Fin.succ (Fin.succAbove 3)).det
+      + A 0 4 * (A.submatrix Fin.succ (Fin.succAbove 4)).det
+      - A 0 5 * (A.submatrix Fin.succ (Fin.succAbove 5)).det := by
+  rw [Matrix.det_succ_row_zero]
+  simp only [Fin.sum_univ_six]
+  norm_num
+  ring
+
+/-- Swapping `x ↔ y` permutes the columns of `KP 6`: `P₃ ↔ P₀` up to sign. -/
+theorem crossVec_KP6_swap3 {R : Type*} [CommRing R] (x y : Fin 6 → R) :
+    crossVec (KP 6 y x) 3 = crossVec (KP 6 x y) 0 := by
+  simp only [crossVec, det6_expand, det_fin_five']
+  simp [KP, Fin.succAbove, Fin.lt_def, det5, det4, det3]
+  ring
+
+theorem crossVec_KP6_swap6 {R : Type*} [CommRing R] (x y : Fin 6 → R) :
+    crossVec (KP 6 y x) 6 = -crossVec (KP 6 x y) 4 := by
+  simp only [crossVec, det6_expand, det_fin_five']
+  simp [KP, Fin.succAbove, Fin.lt_def, det5, det4, det3]
+  ring
+
+theorem conj_crossVec_KP6 (c : Fin 6 → ℂ) (j : Fin 7) :
+    conj (crossVec (KP 6 c (fun k => conj (c k))) j) =
+      crossVec (KP 6 (fun k => conj (c k)) c) j := by
+  simp only [crossVec, map_mul, map_pow, map_neg, map_one]
+  congr 1
+  rw [RingHom.map_det]
+  congr 1
+  ext k l
+  simp only [RingHom.mapMatrix_apply, Matrix.map_apply, Matrix.submatrix_apply, KP, id]
+  split_ifs <;> simp
+
+/-- **`StepEven 2`.** For six circles through `M` with `P₃ ≠ 0`, the level-6 point `−Q₂/P₃`
+lies on the kernel circle of every 5-subfamily. -/
+theorem stepEven_two : StepEven 2 := by
+  intro c hc h3 i
+  set v := crossVec (KP 6 c (fun k => conj (c k))) with hv
+  have e3 : (⟨2 + 1, by omega⟩ : Fin 6) = 3 := rfl
+  have e5 : (Fin.last (2 * 2 + 1) : Fin 6) = 5 := rfl
+  have hP3 : v 3 ≠ 0 := h3
+  have hcv3 : conj (v 3) = v 0 := by
+    rw [hv, conj_crossVec_KP6, crossVec_KP6_swap3]
+  have hcv6 : conj (v 6) = -v 4 := by
+    rw [hv, conj_crossVec_KP6, crossVec_KP6_swap6]
+  have hP0 : v 0 ≠ 0 := by rw [← hcv3]; exact (map_ne_zero _).2 hP3
+  have hz : levelPointN (2 * 2 + 2) v = -v 6 / v 3 := rfl
+  have hzc : conj (-v 6 / v 3) = v 4 / v 0 := by
+    rw [map_div₀, map_neg, hcv3, hcv6, neg_neg]
+  rw [hz, oddCircleEq_five_cross, cliffordEq, kK_expand, hzc]
+  have r : ∀ j : Fin 5, conj (c (i.succAbove j)) ^ 3 * v 0 - c (i.succAbove j) * conj (c (i.succAbove j)) ^ 2 * v 1 +
+      c (i.succAbove j) ^ 2 * conj (c (i.succAbove j)) * v 2 - c (i.succAbove j) ^ 3 * v 3 -
+      conj (c (i.succAbove j)) ^ 2 * v 4 + c (i.succAbove j) * conj (c (i.succAbove j)) * v 5 -
+      c (i.succAbove j) ^ 2 * v 6 = 0 := fun j =>
+    KP6_row c (fun k => conj (c k)) (i.succAbove j)
+  have R1 := rowRel1 (c (i.succAbove 0)) (c (i.succAbove 1)) (c (i.succAbove 2)) (c (i.succAbove 3))
+    (c (i.succAbove 4)) (conj (c (i.succAbove 0))) (conj (c (i.succAbove 1)))
+    (conj (c (i.succAbove 2))) (conj (c (i.succAbove 3))) (conj (c (i.succAbove 4)))
+    (v 0) (v 1) (v 2) (v 3) (v 4) (v 5) (v 6) (r 0) (r 1) (r 2) (r 3) (r 4)
+  have R2 := rowRel2 (c (i.succAbove 0)) (c (i.succAbove 1)) (c (i.succAbove 2)) (c (i.succAbove 3))
+    (c (i.succAbove 4)) (conj (c (i.succAbove 0))) (conj (c (i.succAbove 1)))
+    (conj (c (i.succAbove 2))) (conj (c (i.succAbove 3))) (conj (c (i.succAbove 4)))
+    (v 0) (v 1) (v 2) (v 3) (v 4) (v 5) (v 6) (r 0) (r 1) (r 2) (r 3) (r 4)
+  simp only [Function.comp_apply]
+  have key : k0 (c (i.succAbove 0)) (c (i.succAbove 1)) (c (i.succAbove 2)) (c (i.succAbove 3))
+      (c (i.succAbove 4)) (conj (c (i.succAbove 0))) (conj (c (i.succAbove 1)))
+      (conj (c (i.succAbove 2))) (conj (c (i.succAbove 3))) (conj (c (i.succAbove 4))) -
+      -v 6 / v 3 * k1 (c (i.succAbove 0)) (c (i.succAbove 1)) (c (i.succAbove 2)) (c (i.succAbove 3))
+      (c (i.succAbove 4)) (conj (c (i.succAbove 0))) (conj (c (i.succAbove 1)))
+      (conj (c (i.succAbove 2))) (conj (c (i.succAbove 3))) (conj (c (i.succAbove 4))) -
+      v 4 / v 0 * k2 (c (i.succAbove 0)) (c (i.succAbove 1)) (c (i.succAbove 2)) (c (i.succAbove 3))
+      (c (i.succAbove 4)) (conj (c (i.succAbove 0))) (conj (c (i.succAbove 1)))
+      (conj (c (i.succAbove 2))) (conj (c (i.succAbove 3))) (conj (c (i.succAbove 4))) +
+      -v 6 / v 3 * (v 4 / v 0) * k3 (c (i.succAbove 0)) (c (i.succAbove 1)) (c (i.succAbove 2))
+      (c (i.succAbove 3)) (c (i.succAbove 4)) (conj (c (i.succAbove 0))) (conj (c (i.succAbove 1)))
+      (conj (c (i.succAbove 2))) (conj (c (i.succAbove 3))) (conj (c (i.succAbove 4))) = 0 := by
+    field_simp
+    linear_combination (-(v 0)) * R1 - v 4 * R2
+  rw [key, mul_zero]
+
+end Clifford.MorleyKernel
+
+/-! # Paper L / J6: general-`m` conjugation relation for the cross vector
+
+Everything below is new. The column-permutation lemma `crossVec_colPerm` is fully abstract:
+if `B k j = d j * A k (σ j)` then `d j * crossVec B j = (∏ d) * sign σ * crossVec A (σ j)`
+(proved through the bordered determinant `det [w; A] = ∑ w_l · crossVec A l`, never by
+expanding a determinant). -/
+
+namespace Clifford.MorleyKernel
+open Complex ComplexConjugate Matrix Equiv
+
+section ColPerm
+variable {R : Type*} [CommRing R]
+
+/-- The `(n+1) × (n+1)` matrix with first row `w` and remaining rows `A`. -/
+def border {n : ℕ} (w : Fin (n + 1) → R) (A : Matrix (Fin n) (Fin (n + 1)) R) :
+    Matrix (Fin (n + 1)) (Fin (n + 1)) R :=
+  Matrix.of fun i l => Fin.cases (w l) (fun r => A r l) i
+
+theorem det_border {n : ℕ} (w : Fin (n + 1) → R) (A : Matrix (Fin n) (Fin (n + 1)) R) :
+    (border w A).det = ∑ l, w l * crossVec A l := by
+  rw [Matrix.det_succ_row_zero]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  have : (border w A).submatrix Fin.succ j.succAbove = A.submatrix id j.succAbove := by
+    ext r s; simp only [border, Matrix.submatrix_apply, Matrix.of_apply, Fin.cases_succ, id]
+  rw [this]; simp only [border, Matrix.of_apply, Fin.cases_zero, crossVec]; ring
+
+theorem det_border_single {n : ℕ} (A : Matrix (Fin n) (Fin (n + 1)) R) (j : Fin (n + 1))
+    (r : R) : (border (Pi.single j r) A).det = r * crossVec A j := by
+  rw [det_border]
+  simp [Pi.single_apply]
+
+/-- **Abstract column-permutation lemma.** If the columns of `B` are the columns of `A`
+permuted by `σ` and rescaled by `d`, the cross vectors are related by `sign σ · ∏ d`. -/
+theorem crossVec_colPerm {n : ℕ} (A B : Matrix (Fin n) (Fin (n + 1)) R)
+    (σ : Perm (Fin (n + 1))) (d : Fin (n + 1) → R) (h : ∀ k j, B k j = d j * A k (σ j))
+    (j : Fin (n + 1)) :
+    d j * crossVec B j = (∏ l, d l) * ((Perm.sign σ : ℤ) : R) * crossVec A (σ j) := by
+  set C := border (Pi.single (σ j) (1 : R)) A
+  have hC : C.det = crossVec A (σ j) := by rw [det_border_single, one_mul]
+  have hP : (C.submatrix id σ).det = ((Perm.sign σ : ℤ) : R) * C.det := det_permute' σ C
+  have hM : (Matrix.of fun i l => d l * (C.submatrix id σ) i l).det =
+      (∏ l, d l) * (C.submatrix id σ).det := det_mul_row d _
+  have hE : (Matrix.of fun i l => d l * (C.submatrix id σ) i l) = border (Pi.single j (d j)) B := by
+    ext i l
+    refine Fin.cases ?_ (fun r => ?_) i
+    · simp only [C, border, Matrix.of_apply, Matrix.submatrix_apply, id, Fin.cases_zero,
+        Pi.single_apply, σ.injective.eq_iff]
+      split_ifs with hl
+      · subst hl; ring
+      · ring
+    · simp only [C, border, Matrix.of_apply, Matrix.submatrix_apply, id, Fin.cases_succ, h]
+  rw [hE, det_border_single, hP, hC] at hM
+  rw [hM]; ring
+
+end ColPerm
+
+/-! ## The sign of `Fin.revPerm` (recursion) -/
+
+theorem sign_revPerm_succ (k : ℕ) :
+    Perm.sign (Fin.revPerm : Perm (Fin (k + 1))) = (-1) ^ k * Perm.sign (Fin.revPerm : Perm (Fin k)) := by
+  have h : finRotate (k + 1) * Fin.revPerm = Perm.decomposeFin.symm (0, Fin.revPerm) := by
+    ext x
+    refine Fin.cases ?_ (fun i => ?_) x
+    · simp
+    · rw [Perm.decomposeFin_symm_apply_succ, swap_self, Equiv.refl_apply, Perm.mul_apply,
+        Fin.revPerm_apply, Fin.revPerm_apply, coe_finRotate]
+      simp only [Fin.val_succ, Fin.val_rev]
+      split_ifs with hl
+      · exfalso; have := congrArg Fin.val hl; simp at this; omega
+      · simp
+  have h2 := congrArg Perm.sign h
+  rw [Perm.sign_mul, sign_finRotate, Perm.decomposeFin.symm_sign, if_pos rfl, one_mul] at h2
+  have e : ((-1 : ℤˣ) ^ (k.succ - 1)) = (-1) ^ k := by simp
+  rw [e] at h2
+  rw [← h2, ← mul_assoc, Int.units_mul_self, one_mul]
+
+/-! ## The block-reversal permutation of `KP (2m+2)` -/
+
+/-- `Fin (m+2) ⊕ Fin (m+1)` (the `P`- and `Q`-blocks) as the columns of `KP (2m+2)`. -/
+def blockEquiv (m : ℕ) : Fin (m + 2) ⊕ Fin (m + 1) ≃ Fin (2 * m + 2 + 1) :=
+  finSumFinEquiv.trans (finCongr (by omega))
+
+/-- Reverse the columns within each block: `P_j ↔ P_{m+1-j}`, `Q_i ↔ Q_{m-i}`. -/
+def blockRev (m : ℕ) : Perm (Fin (2 * m + 2 + 1)) :=
+  (blockEquiv m).permCongr (Equiv.sumCongr Fin.revPerm Fin.revPerm)
+
+theorem blockEquiv_inl (m : ℕ) (a : Fin (m + 2)) : ((blockEquiv m (Sum.inl a)) : ℕ) = a := by
+  simp [blockEquiv]
+
+theorem blockEquiv_inr (m : ℕ) (b : Fin (m + 1)) :
+    ((blockEquiv m (Sum.inr b)) : ℕ) = m + 2 + b := by
+  simp [blockEquiv]
+
+theorem blockRev_blockEquiv (m : ℕ) (s : Fin (m + 2) ⊕ Fin (m + 1)) :
+    blockRev m (blockEquiv m s) = blockEquiv m (Equiv.sumCongr Fin.revPerm Fin.revPerm s) := by
+  simp [blockRev, Equiv.permCongr_apply]
+
+theorem blockRev_val (m : ℕ) (j : Fin (2 * m + 2 + 1)) :
+    ((blockRev m j : Fin _) : ℕ) = if (j : ℕ) ≤ m + 1 then m + 1 - j else 3 * m + 4 - j := by
+  obtain ⟨s, rfl⟩ := (blockEquiv m).surjective j
+  rw [blockRev_blockEquiv]
+  rcases s with a | b
+  · simp only [Equiv.sumCongr_apply, Sum.map_inl, blockEquiv_inl, Fin.revPerm_apply, Fin.val_rev]
+    rw [if_pos (by omega)]; omega
+  · simp only [Equiv.sumCongr_apply, Sum.map_inr, blockEquiv_inr, Fin.revPerm_apply, Fin.val_rev]
+    rw [if_neg (by omega)]; omega
+
+theorem sign_blockRev (m : ℕ) : Perm.sign (blockRev m) = (-1) ^ (m + 1) := by
+  rw [blockRev, Perm.sign_permCongr, Perm.sign_sumCongr, sign_revPerm_succ (m + 1), mul_assoc,
+    Int.units_mul_self, mul_one]
+
+/-- The column scalars: `(-1)^(m+1)` on the `P`-block, `(-1)^m` on the `Q`-block. -/
+def blockSign {R : Type*} [CommRing R] (m : ℕ) (j : Fin (2 * m + 2 + 1)) : R :=
+  if (j : ℕ) ≤ m + 1 then (-1) ^ (m + 1) else (-1) ^ m
+
+theorem prod_blockSign {R : Type*} [CommRing R] (m : ℕ) :
+    ∏ l, (blockSign m l : R) = 1 := by
+  rw [← (blockEquiv m).prod_comp, Fintype.prod_sum_type]
+  simp only [blockSign, blockEquiv_inl, blockEquiv_inr]
+  have h1 : ∀ a : Fin (m + 2), ((a : ℕ) ≤ m + 1) := fun a => by omega
+  have h2 : ∀ b : Fin (m + 1), ¬ (m + 2 + (b : ℕ) ≤ m + 1) := fun b => by omega
+  simp only [h1, h2, if_true, if_false, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+  rw [← pow_mul, ← pow_mul, ← pow_add]
+  exact Even.neg_one_pow ⟨(m + 1) ^ 2, by ring⟩
+
+theorem aux_pow_swap {R : Type*} [CommRing R] (a b : ℕ) (x y : R) :
+    (-y) ^ a * x ^ b = (-1) ^ (a + b) * ((-x) ^ b * y ^ a) := by
+  have hu : ((-1 : R) ^ b) * (-1) ^ b = 1 := by
+    rw [← pow_add]; exact Even.neg_one_pow ⟨b, rfl⟩
+  rw [neg_pow, neg_pow, pow_add]
+  linear_combination (-((-1 : R) ^ a * y ^ a * x ^ b)) * hu
+
+/-- **Swapping `x ↔ y` in `KP (2m+2)` = block reversal of the columns, rescaled.** -/
+theorem KP_swap_entry {R : Type*} [CommRing R] (m : ℕ) (x y : Fin (2 * m + 2) → R)
+    (k : Fin (2 * m + 2)) (j : Fin (2 * m + 2 + 1)) :
+    KP (2 * m + 2) y x k j = blockSign m j * KP (2 * m + 2) x y k (blockRev m j) := by
+  have e1 : (2 * m + 2) / 2 = m + 1 := by omega
+  have e2 : 2 * m + 2 - (m + 1) = m + 1 := by omega
+  have hv := blockRev_val m j
+  simp only [KP, blockSign, e1, e2]
+  by_cases hj : (j : ℕ) ≤ m + 1
+  · rw [if_pos hj] at hv
+    rw [if_pos hj, if_pos hj, if_pos (by omega), hv]
+    obtain ⟨b, hb⟩ : ∃ b, m + 1 = j + b := ⟨m + 1 - j, by omega⟩
+    rw [show m + 1 - (j : ℕ) = b by omega, show m + 1 - b = (j : ℕ) by omega, hb,
+      aux_pow_swap]
+  · rw [if_neg hj] at hv
+    rw [if_neg hj, if_neg hj, if_neg (by omega), hv]
+    obtain ⟨c, hc⟩ : ∃ c, m = ((j : ℕ) - (m + 1 + 1)) + c := ⟨m - ((j : ℕ) - (m + 1 + 1)), by omega⟩
+    rw [show m + 1 - 1 - ((j : ℕ) - (m + 1 + 1)) = c by omega,
+      show 3 * m + 4 - (j : ℕ) - (m + 1 + 1) = c by omega,
+      show m + 1 - 1 - c = (j : ℕ) - (m + 1 + 1) by omega]
+    rw [aux_pow_swap, show (j : ℕ) - (m + 1 + 1) + c = m by omega]; ring
+
+/-- The swap relation, general `m`: `crossVec (KP y x) (m+1) = crossVec (KP x y) 0`. -/
+theorem crossVec_KP_swap_P {R : Type*} [CommRing R] (m : ℕ) (x y : Fin (2 * m + 2) → R) :
+    crossVec (KP (2 * m + 2) y x) ⟨m + 1, by omega⟩ = crossVec (KP (2 * m + 2) x y) 0 := by
+  have H := crossVec_colPerm (KP (2 * m + 2) x y) (KP (2 * m + 2) y x) (blockRev m)
+    (blockSign m) (KP_swap_entry m x y) ⟨m + 1, by omega⟩
+  have hσ : blockRev m ⟨m + 1, by omega⟩ = 0 := by
+    ext; rw [blockRev_val]; simp
+  rw [prod_blockSign, sign_blockRev, hσ, one_mul] at H
+  simp only [blockSign, le_refl, if_true] at H
+  push_cast at H
+  have hu : ((-1 : R) ^ (m + 1)) * (-1) ^ (m + 1) = 1 := by
+    rw [← pow_add]; exact Even.neg_one_pow ⟨m + 1, rfl⟩
+  linear_combination ((-1 : R) ^ (m + 1)) * H -
+    (crossVec (KP (2 * m + 2) y x) ⟨m + 1, by omega⟩ - crossVec (KP (2 * m + 2) x y) 0) * hu
+
+/-- The swap relation, general `m`: `crossVec (KP y x) Q_m = - crossVec (KP x y) Q_0`. -/
+theorem crossVec_KP_swap_Q {R : Type*} [CommRing R] (m : ℕ) (x y : Fin (2 * m + 2) → R) :
+    crossVec (KP (2 * m + 2) y x) (Fin.last _) = -crossVec (KP (2 * m + 2) x y) ⟨m + 2, by omega⟩ := by
+  have H := crossVec_colPerm (KP (2 * m + 2) x y) (KP (2 * m + 2) y x) (blockRev m)
+    (blockSign m) (KP_swap_entry m x y) (Fin.last _)
+  have hσ : blockRev m (Fin.last _) = ⟨m + 2, by omega⟩ := by
+    ext; rw [blockRev_val, Fin.val_last, if_neg (by omega)]
+    show 3 * m + 4 - (2 * m + 2) = m + 2; omega
+  rw [prod_blockSign, sign_blockRev, hσ, one_mul] at H
+  have hn : ¬ ((Fin.last (2 * m + 2) : Fin _) : ℕ) ≤ m + 1 := by rw [Fin.val_last]; omega
+  simp only [blockSign, hn, if_false] at H
+  push_cast at H
+  have hu : ((-1 : R) ^ m) * (-1) ^ m = 1 := by
+    rw [← pow_add]; exact Even.neg_one_pow ⟨m, rfl⟩
+  rw [pow_succ] at H
+  linear_combination ((-1 : R) ^ m) * H -
+    (crossVec (KP (2 * m + 2) y x) (Fin.last _) + crossVec (KP (2 * m + 2) x y) ⟨m + 2, by omega⟩) * hu
+
+/-- Complex conjugation of the polynomial cross vector = the cross vector with `x ↔ y`
+(all `n`; generalizes `conj_crossVec_KP6`). -/
+theorem conj_crossVec_KP (n : ℕ) (c : Fin n → ℂ) (j : Fin (n + 1)) :
+    conj (crossVec (KP n c (fun k => conj (c k))) j) =
+      crossVec (KP n (fun k => conj (c k)) c) j := by
+  simp only [crossVec, map_mul, map_pow, map_neg, map_one]
+  congr 1
+  rw [RingHom.map_det]
+  congr 1
+  ext k l
+  simp only [RingHom.mapMatrix_apply, Matrix.map_apply, Matrix.submatrix_apply, KP, id]
+  split_ifs <;> simp
+
+/-- **Target 1 (general `m`).** `conj P_{m+1} = P₀`. -/
+theorem conj_crossVec_even (m : ℕ) (c : Fin (2 * m + 2) → ℂ) :
+    conj (crossVec (KP (2 * m + 2) c (fun k => conj (c k))) ⟨m + 1, by omega⟩)
+      = crossVec (KP (2 * m + 2) c (fun k => conj (c k))) 0 := by
+  rw [conj_crossVec_KP, crossVec_KP_swap_P]
+
+/-- **Target 1 (general `m`), `Q`-part.** `conj Q_m = -Q₀`. -/
+theorem conj_crossVec_even_Q (m : ℕ) (c : Fin (2 * m + 2) → ℂ) :
+    conj (crossVec (KP (2 * m + 2) c (fun k => conj (c k))) (Fin.last _))
+      = -crossVec (KP (2 * m + 2) c (fun k => conj (c k))) ⟨m + 2, by omega⟩ := by
+  rw [conj_crossVec_KP, crossVec_KP_swap_Q]
+
+theorem crossVec_even_P0_ne_zero (m : ℕ) (c : Fin (2 * m + 2) → ℂ)
+    (h : crossVec (KP (2 * m + 2) c (fun k => conj (c k))) ⟨m + 1, by omega⟩ ≠ 0) :
+    crossVec (KP (2 * m + 2) c (fun k => conj (c k))) 0 ≠ 0 := by
+  rw [← conj_crossVec_even]; exact (map_ne_zero _).2 h
+
+/-- The level point's conjugate, general `m`: `conj (-Q_m / P_{m+1}) = Q₀ / P₀`. -/
+theorem conj_levelPointN_even (m : ℕ) (c : Fin (2 * m + 2) → ℂ) :
+    conj (levelPointN (2 * m + 2) (crossVec (KP (2 * m + 2) c (fun k => conj (c k))))) =
+      crossVec (KP (2 * m + 2) c (fun k => conj (c k))) ⟨m + 2, by omega⟩ /
+        crossVec (KP (2 * m + 2) c (fun k => conj (c k))) 0 := by
+  have e : (⟨(2 * m + 2) / 2, by omega⟩ : Fin (2 * m + 2 + 1)) = ⟨m + 1, by omega⟩ := by
+    ext; exact (by omega : (2 * m + 2) / 2 = m + 1)
+  rw [levelPointN, e, map_div₀, map_neg, conj_crossVec_even_Q, conj_crossVec_even, neg_neg]
+
+/-! ### Instances `m = 2` (reproduces `conj_crossVec_KP6`/`crossVec_KP6_swap*`) and `m = 3` -/
+
+theorem conj_crossVec_KP6_P (c : Fin 6 → ℂ) :
+    conj (crossVec (KP 6 c (fun k => conj (c k))) 3) = crossVec (KP 6 c (fun k => conj (c k))) 0 :=
+  conj_crossVec_even 2 c
+
+theorem conj_crossVec_KP6_Q (c : Fin 6 → ℂ) :
+    conj (crossVec (KP 6 c (fun k => conj (c k))) 6) = -crossVec (KP 6 c (fun k => conj (c k))) 4 :=
+  conj_crossVec_even_Q 2 c
+
+theorem conj_crossVec_KP8_P (c : Fin 8 → ℂ) :
+    conj (crossVec (KP 8 c (fun k => conj (c k))) 4) = crossVec (KP 8 c (fun k => conj (c k))) 0 :=
+  conj_crossVec_even 3 c
+
+theorem conj_crossVec_KP8_Q (c : Fin 8 → ℂ) :
+    conj (crossVec (KP 8 c (fun k => conj (c k))) 8) = -crossVec (KP 8 c (fun k => conj (c k))) 5 :=
+  conj_crossVec_even_Q 3 c
+
+/-- Consistency with the J5 brute-force lemma (now a corollary of the abstract one). -/
+example {R : Type*} [CommRing R] (x y : Fin 6 → R) :
+    crossVec (KP 6 y x) 3 = crossVec (KP 6 x y) 0 := crossVec_KP_swap_P 2 x y
+
+end Clifford.MorleyKernel
+
+/-! # Paper L / J6, target 2: `StepOdd 2` (variant with one extra `triP` hypothesis) -/
+
+namespace Clifford.MorleyKernel
+open Complex ComplexConjugate Matrix
+
+/-- The level point of four circles, read off the polynomial cross vector, is their Miquel
+point as soon as `P₂ = mD ≠ 0` (no `GenPos4` needed). -/
+theorem levelPointN_four_cross (d : Fin 4 → ℂ)
+    (h : crossVec (KP 4 d (fun k => conj (d k))) ⟨2, by omega⟩ ≠ 0) :
+    levelPointN 4 (crossVec (KP 4 d (fun k => conj (d k)))) = miquel (d 0) (d 1) (d 2) (d 3) := by
+  have e2 : (⟨4 / 2, by omega⟩ : Fin 5) = 2 := rfl
+  have e4 : (Fin.last 4 : Fin 5) = 4 := rfl
+  have h2 : crossVec (KP 4 d (fun k => conj (d k))) 2 ≠ 0 := h
+  rw [crossVec_KP4_P2] at h2
+  rw [levelPointN, e2, e4, crossVec_KP4_P2, crossVec_KP4_Q1, miquel, neg_neg]
+
+/-- **`StepOdd 2`, variant.** Identical to `StepOdd 2` except for the extra hypothesis that the
+first three centres of the removed-`i` subfamily are not collinear (`triP ≠ 0`), which is what
+`cliffordEq_miquel` (Desnanot–Jacobi) needs. -/
+theorem stepOdd_two_triP (c : Fin 5 → ℂ) (hc : ∀ k, c k ≠ 0) (i : Fin 5)
+    (ht : triP (c (i.succAbove 0)) (c (i.succAbove 1)) (c (i.succAbove 2))
+      (conj (c (i.succAbove 0))) (conj (c (i.succAbove 1))) (conj (c (i.succAbove 2))) ≠ 0)
+    (hP : crossVec (KP 4 (c ∘ i.succAbove) (fun k => conj ((c ∘ i.succAbove) k)))
+      ⟨2, by omega⟩ ≠ 0) :
+    oddCircleEq 2 (crossVec (KP 5 c (fun k => conj (c k))))
+      (levelPointN 4 (crossVec (KP 4 (c ∘ i.succAbove)
+        (fun k => conj ((c ∘ i.succAbove) k))))) = 0 := by
+  rw [levelPointN_four_cross _ hP, oddCircleEq_five_cross]
+  have hD : mD (c (i.succAbove 0)) (c (i.succAbove 1)) (c (i.succAbove 2)) (c (i.succAbove 3))
+      (conj (c (i.succAbove 0))) (conj (c (i.succAbove 1))) (conj (c (i.succAbove 2)))
+      (conj (c (i.succAbove 3))) ≠ 0 := by
+    have h2 : crossVec (KP 4 (c ∘ i.succAbove) (fun k => conj ((c ∘ i.succAbove) k))) 2 ≠ 0 := hP
+    rwa [crossVec_KP4_P2] at h2
+  have H := cliffordEq_miquel (e := c i) (hc _) (hc _) (hc _) ht hD
+  simp only [Function.comp_apply]
+  refine mul_eq_zero_of_right _ ?_
+  fin_cases i
+  · rw [cliffordEq, kK_p23451] at H; exact H
+  · rw [cliffordEq, kK_p13452, neg_eq_zero] at H; exact H
+  · rw [cliffordEq, kK_p12453] at H; exact H
+  · rw [cliffordEq, kK_p12354, neg_eq_zero] at H; exact H
+  · exact H
+
+end Clifford.MorleyKernel
+
+/-! # Paper L / J7: general Cramer row relations for the subfamily rows
+
+Everything below is new. The prefix above is `scratch/GeneralStep.lean` verbatim. -/
+
+namespace Clifford.MorleyKernel
+open Complex ComplexConjugate Matrix
+
+section Cramer
+variable {R : Type*} [CommRing R]
+
+/-- Column-bordered square matrix: first column `u`, remaining columns the columns `g e` of `M`. -/
+def colBorder {n p : ℕ} (M : Matrix (Fin (n + 1)) (Fin p) R) (g : Fin n → Fin p)
+    (u : Fin (n + 1) → R) : Matrix (Fin (n + 1)) (Fin (n + 1)) R :=
+  Matrix.of fun r l => Fin.cases (u r) (fun e => M r (g e)) l
+
+/-- The selected columns of `M`, transposed (an `n × (n+1)` matrix). -/
+def selCols {n p : ℕ} (M : Matrix (Fin (n + 1)) (Fin p) R) (g : Fin n → Fin p) :
+    Matrix (Fin n) (Fin (n + 1)) R :=
+  Matrix.of fun e r => M r (g e)
+
+theorem colBorder_transpose {n p : ℕ} (M : Matrix (Fin (n + 1)) (Fin p) R) (g : Fin n → Fin p)
+    (u : Fin (n + 1) → R) : (colBorder M g u)ᵀ = border u (selCols M g) := by
+  ext a b; refine Fin.cases ?_ (fun e => ?_) a <;> rfl
+
+/-- The column-bordered determinant is a `border` determinant (via `det_border`). -/
+theorem det_colBorder {n p : ℕ} (M : Matrix (Fin (n + 1)) (Fin p) R) (g : Fin n → Fin p)
+    (u : Fin (n + 1) → R) : (colBorder M g u).det = ∑ r, u r * crossVec (selCols M g) r := by
+  rw [← det_transpose, colBorder_transpose, det_border]
+
+/-- Cramer coefficient of column `k`: the bordered determinant `det [M_k | M_g]`. -/
+def cramerCoef {n p : ℕ} (M : Matrix (Fin (n + 1)) (Fin p) R) (g : Fin n → Fin p) (k : Fin p) : R :=
+  (colBorder M g (fun r => M r k)).det
+
+theorem cramerCoef_self {n p : ℕ} (M : Matrix (Fin (n + 1)) (Fin p) R) (g : Fin n → Fin p)
+    (e : Fin n) : cramerCoef M g (g e) = 0 := by
+  unfold cramerCoef
+  refine Matrix.det_zero_of_column_eq (i := 0) (j := e.succ) (Fin.succ_ne_zero e).symm ?_
+  intro r; simp [colBorder]
+
+/-- **General Cramer relation.** If `M v = 0` then `∑ₖ v k · det [M_k | M_g] = 0`. -/
+theorem cramer_sum {n p : ℕ} (M : Matrix (Fin (n + 1)) (Fin p) R) (g : Fin n → Fin p)
+    (v : Fin p → R) (hv : M *ᵥ v = 0) : ∑ k, v k * cramerCoef M g k = 0 := by
+  simp only [cramerCoef, det_colBorder, Finset.mul_sum]
+  rw [Finset.sum_comm]
+  have h : ∀ r, ∑ k, M r k * v k = 0 := fun r => by
+    have := congrFun hv r; simpa [mulVec, dotProduct] using this
+  calc ∑ r, ∑ k, v k * (M r k * crossVec (selCols M g) r)
+      = ∑ r, (∑ k, M r k * v k) * crossVec (selCols M g) r := by
+        refine Finset.sum_congr rfl fun r _ => ?_
+        rw [Finset.sum_mul]; refine Finset.sum_congr rfl fun k _ => ?_; ring
+    _ = 0 := by simp [h]
+
+/-- **Three-term Cramer relation.** All columns other than `a, b, c` are among the `g e`. -/
+theorem cramer_three {n p : ℕ} (M : Matrix (Fin (n + 1)) (Fin p) R) (g : Fin n → Fin p)
+    (v : Fin p → R) (hv : M *ᵥ v = 0) (a b c : Fin p) (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c)
+    (hg : ∀ k, k ≠ a → k ≠ b → k ≠ c → ∃ e, g e = k) :
+    v a * cramerCoef M g a + v b * cramerCoef M g b + v c * cramerCoef M g c = 0 := by
+  have h := cramer_sum M g v hv
+  rw [← Finset.sum_subset (Finset.subset_univ {a, b, c})] at h
+  · rw [Finset.sum_insert (by simp [hab, hac]), Finset.sum_insert (by simp [hbc]),
+      Finset.sum_singleton] at h
+    linear_combination h
+  · intro k _ hk
+    simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hk
+    obtain ⟨e, rfl⟩ := hg k hk.1 hk.2.1 hk.2.2
+    rw [cramerCoef_self, mul_zero]
+
+end Cramer
+
+section SubRows
+variable {R : Type*} [CommRing R]
+
+/-- The `2m+1` rows of the parent matrix `KP (2m+2)` belonging to the subfamily `c ∘ i.succAbove`. -/
+def subRows (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    Matrix (Fin (2 * m + 1)) (Fin (2 * m + 3)) R :=
+  (KP (2 * m + 2) x y).submatrix i.succAbove id
+
+theorem subRows_mulVec (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    subRows m x y i *ᵥ crossVec (KP (2 * m + 2) x y) = 0 := by
+  funext r
+  have := congrFun (mulVec_crossVec (KP (2 * m + 2) x y)) (i.succAbove r)
+  simpa [subRows, mulVec, dotProduct] using this
+
+/-- **Column identification.** The subfamily matrix is the parent matrix with row `i` and column
+`P_{m+1}` removed. -/
+theorem KP_sub_eq (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    KP (2 * m + 1) (x ∘ i.succAbove) (y ∘ i.succAbove) =
+      (subRows m x y i).submatrix id (Fin.succAbove ⟨m + 1, by omega⟩) := by
+  ext k j
+  have e : (2 * m + 2) / 2 = m + 1 := by omega
+  have e' : (2 * m + 1) / 2 = m := by omega
+  simp only [subRows, Matrix.submatrix_apply, KP, Function.comp_apply, e, e', id]
+  rcases Nat.lt_or_ge (j : ℕ) (m + 1) with hj | hj
+  · have hs : ((Fin.succAbove ⟨m + 1, by omega⟩ j : Fin _) : ℕ) = j := by
+      rw [Fin.succAbove_of_castSucc_lt _ _ (by simp [Fin.lt_def]; omega)]; simp
+    simp only [hs]
+    split_ifs <;> first | (exfalso; omega) | (congr 2 <;> omega) | (congr 3 <;> omega)
+  · have hs : ((Fin.succAbove ⟨m + 1, by omega⟩ j : Fin _) : ℕ) = j + 1 := by
+      rw [Fin.succAbove_of_le_castSucc _ _ (by simp [Fin.le_def]; omega)]; simp
+    simp only [hs]
+    split_ifs <;> first | (exfalso; omega) | (congr 2 <;> omega) | (congr 3 <;> omega)
+
+/-- Eliminated columns for relation 1: `P₀ … P_m, Q₁ … Q_{m-1}` (kept: `P_{m+1}, Q₀, Q_m`). -/
+def elim1 (m : ℕ) : Fin (2 * m) → Fin (2 * m + 3) :=
+  fun e => if (e : ℕ) ≤ m then ⟨e, by omega⟩ else ⟨e + 2, by omega⟩
+
+/-- Eliminated columns for relation 2: `P₁ … P_m, Q₀ … Q_{m-1}` (kept: `P₀, P_{m+1}, Q_m`). -/
+def elim2 (m : ℕ) : Fin (2 * m) → Fin (2 * m + 3) :=
+  fun e => if (e : ℕ) < m then ⟨e + 1, by omega⟩ else ⟨e + 2, by omega⟩
+
+/-- **General row relation 1** (`m = 2`: `rowRel1`). -/
+theorem rowRelGen1 (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    crossVec (KP (2 * m + 2) x y) ⟨m + 1, by omega⟩ * cramerCoef (subRows m x y i) (elim1 m) ⟨m + 1, by omega⟩ +
+    crossVec (KP (2 * m + 2) x y) ⟨m + 2, by omega⟩ * cramerCoef (subRows m x y i) (elim1 m) ⟨m + 2, by omega⟩ +
+    crossVec (KP (2 * m + 2) x y) (Fin.last _) * cramerCoef (subRows m x y i) (elim1 m) (Fin.last _) = 0 := by
+  refine cramer_three _ _ _ (subRows_mulVec m x y i) _ _ _ ?_ ?_ ?_ ?_
+  · simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk]; omega
+  · simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk]; omega
+  · simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk]; omega
+  · intro k ha hb hc
+    simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_mk] at ha hb hc
+    by_cases hk : (k : ℕ) ≤ m
+    · exact ⟨⟨k, by omega⟩, by ext; simp only [elim1]; split_ifs <;> (try simp only [Fin.val_mk]) <;> omega⟩
+    · exact ⟨⟨k - 2, by omega⟩, by ext; simp only [elim1]; split_ifs <;> (try simp only [Fin.val_mk]) <;> omega⟩
+
+/-- **General row relation 2** (`m = 2`: `rowRel2`). -/
+theorem rowRelGen2 (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    crossVec (KP (2 * m + 2) x y) 0 * cramerCoef (subRows m x y i) (elim2 m) 0 +
+    crossVec (KP (2 * m + 2) x y) ⟨m + 1, by omega⟩ * cramerCoef (subRows m x y i) (elim2 m) ⟨m + 1, by omega⟩ +
+    crossVec (KP (2 * m + 2) x y) (Fin.last _) * cramerCoef (subRows m x y i) (elim2 m) (Fin.last _) = 0 := by
+  refine cramer_three _ _ _ (subRows_mulVec m x y i) _ _ _ ?_ ?_ ?_ ?_
+  · simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk]; omega
+  · simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk]; omega
+  · simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk]; omega
+  · intro k ha hb hc
+    simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk] at ha hb hc
+    by_cases hk : (k : ℕ) ≤ m
+    · exact ⟨⟨k - 1, by omega⟩, by ext; simp only [elim2]; split_ifs <;> (try simp only [Fin.val_mk]) <;> omega⟩
+    · exact ⟨⟨k - 2, by omega⟩, by ext; simp only [elim2]; split_ifs <;> (try simp only [Fin.val_mk]) <;> omega⟩
+
+end SubRows
+
+
+section Ident
+variable {R : Type*} [CommRing R]
+
+/-- Move column `q` of a square matrix to the front. -/
+def colFront {n : ℕ} (A : Matrix (Fin (n + 1)) (Fin (n + 1)) R) (q : Fin (n + 1)) :
+    Matrix (Fin (n + 1)) (Fin (n + 1)) R :=
+  Matrix.of fun r l => Fin.cases (A r q) (fun e => A r (q.succAbove e)) l
+
+theorem det_colFront {n : ℕ} (A : Matrix (Fin (n + 1)) (Fin (n + 1)) R) (q : Fin (n + 1)) :
+    (colFront A q).det = (-1) ^ (q : ℕ) * A.det := by
+  rw [Matrix.det_succ_column _ 0, Matrix.det_succ_column A q, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun r _ => ?_
+  have : (colFront A q).submatrix r.succAbove (Fin.succAbove 0) = A.submatrix r.succAbove q.succAbove := by
+    ext a b; simp [colFront]
+  have h2 : ((-1 : R) ^ (q : ℕ)) * (-1) ^ (q : ℕ) = 1 := by rw [← mul_pow]; simp
+  rw [this]; simp only [colFront, Matrix.of_apply, Fin.cases_zero, Fin.val_zero, add_zero, pow_add]
+  linear_combination (-((-1 : R) ^ (r : ℕ) * A r q * (A.submatrix r.succAbove q.succAbove).det)) * h2
+
+/-- **Bordered-determinant identification.** A Cramer coefficient whose columns are all columns
+of `N` except column `j` (with the bordering column at position `q`) is a signed coordinate of
+`crossVec N`. -/
+theorem cramerCoef_eq_crossVec {n p : ℕ} (M : Matrix (Fin (n + 1)) (Fin p) R) (g : Fin n → Fin p)
+    (k : Fin p) (N : Matrix (Fin (n + 1)) (Fin (n + 2)) R) (j : Fin (n + 2)) (q : Fin (n + 1))
+    (hk : ∀ r, M r k = N r (j.succAbove q))
+    (hg : ∀ r e, M r (g e) = N r (j.succAbove (q.succAbove e))) :
+    cramerCoef M g k = (-1) ^ (q : ℕ) * (-1) ^ (j : ℕ) * crossVec N j := by
+  have h : colBorder M g (fun r => M r k) = colFront (N.submatrix id j.succAbove) q := by
+    ext r l; refine Fin.cases ?_ (fun e => ?_) l
+    · simp [colBorder, colFront, hk]
+    · simp [colBorder, colFront, hg]
+  have hs : ((-1 : R) ^ (j : ℕ)) * (-1) ^ (j : ℕ) = 1 := by rw [← mul_pow]; simp
+  unfold cramerCoef; rw [h, det_colFront, crossVec]
+  linear_combination (-(1 : R)) ^ (q : ℕ) * (N.submatrix id j.succAbove).det * hs.symm
+
+theorem val_succAbove {n : ℕ} (p : Fin (n + 1)) (e : Fin n) :
+    ((p.succAbove e : Fin (n + 1)) : ℕ) = if (e : ℕ) < (p : ℕ) then (e : ℕ) else (e : ℕ) + 1 := by
+  rcases Nat.lt_or_ge (e : ℕ) (p : ℕ) with h | h
+  · rw [Fin.succAbove_of_castSucc_lt _ _ (by simp [Fin.lt_def]; omega), if_pos h]; simp
+  · rw [Fin.succAbove_of_le_castSucc _ _ (by simp [Fin.le_def]; omega), if_neg (by omega)]; simp
+
+/-- The subfamily vector `w`. -/
+abbrev subVec (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) : Fin (2 * m + 2) → R :=
+  crossVec (KP (2 * m + 1) (x ∘ i.succAbove) (y ∘ i.succAbove))
+
+theorem subRows_entry (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) (r : Fin (2 * m + 1))
+    (l : Fin (2 * m + 2)) :
+    subRows m x y i r ((⟨m + 1, by omega⟩ : Fin (2 * m + 3)).succAbove l) =
+      KP (2 * m + 1) (x ∘ i.succAbove) (y ∘ i.succAbove) r l := by
+  rw [KP_sub_eq]; rfl
+
+/-- Relation 1, coefficient of `Q₀ (parent)` = `(-1)^m · Q_m(w)` (`m = 2`: `A57`). -/
+theorem cramer1_Q0 (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    cramerCoef (subRows m x y i) (elim1 m) ⟨m + 2, by omega⟩ =
+      (-1) ^ (m + 1) * (-1) ^ (2 * m + 1) * subVec m x y i (Fin.last _) := by
+  refine cramerCoef_eq_crossVec _ _ _ _ (Fin.last _) ⟨m + 1, by omega⟩ (fun r => ?_) (fun r e => ?_)
+  · rw [← subRows_entry]; congr 1; ext; simp only [val_succAbove, Fin.val_last, Fin.val_mk]; split_ifs <;> first | omega | (simp_all; done) | (simp_all; omega)
+  · rw [← subRows_entry]; congr 1; ext
+    simp only [val_succAbove, Fin.val_last, elim1]; split_ifs <;> first | omega | (simp_all; done) | (simp_all; omega)
+
+/-- Relation 1, coefficient of `Q_m (parent)` = `(-1)^(m+1) · Q₀(w)` (`m = 2`: `-k1`). -/
+theorem cramer1_Qm (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    cramerCoef (subRows m x y i) (elim1 m) (Fin.last _) =
+      (-1) ^ (2 * m) * (-1) ^ (m + 1) * subVec m x y i ⟨m + 1, by omega⟩ := by
+  refine cramerCoef_eq_crossVec _ _ _ _ ⟨m + 1, by omega⟩ (Fin.last _) (fun r => ?_) (fun r e => ?_)
+  · rw [← subRows_entry]; congr 1; ext; simp only [val_succAbove, Fin.val_last]; split_ifs <;> first | omega | (simp_all; done) | (simp_all; omega)
+  · rw [← subRows_entry]; congr 1; ext
+    simp only [val_succAbove, Fin.val_last, elim1]; split_ifs <;> first | omega | (simp_all; done) | (simp_all; omega)
+
+/-- Relation 2, coefficient of `P₀ (parent)` = `(-1)^(2m+1) · Q_m(w)` (`m = 2`: `-A57`). -/
+theorem cramer2_P0 (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    cramerCoef (subRows m x y i) (elim2 m) 0 =
+      (-1) ^ (0 : ℕ) * (-1) ^ (2 * m + 1) * subVec m x y i (Fin.last _) := by
+  refine cramerCoef_eq_crossVec _ _ _ _ (Fin.last _) 0 (fun r => ?_) (fun r e => ?_)
+  · rw [← subRows_entry]; congr 1
+  · rw [← subRows_entry]; congr 1; ext
+    simp only [val_succAbove, Fin.val_last, Fin.val_zero, elim2]; split_ifs <;> first | omega | (simp_all; done) | (simp_all; omega)
+
+/-- Relation 2, coefficient of `Q_m (parent)` = `(-1)^(2m) · P₀(w)` (`m = 2`: `k3`). -/
+theorem cramer2_Qm (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    cramerCoef (subRows m x y i) (elim2 m) (Fin.last _) =
+      (-1) ^ (2 * m) * (-1) ^ (0 : ℕ) * subVec m x y i 0 := by
+  refine cramerCoef_eq_crossVec _ _ _ _ 0 (Fin.last _) (fun r => ?_) (fun r e => ?_)
+  · rw [← subRows_entry]; congr 1; ext; simp only [val_succAbove, Fin.val_last, Fin.val_zero]; split_ifs <;> first | omega | (simp_all; done) | (simp_all; omega)
+  · rw [← subRows_entry]; congr 1; ext
+    simp only [val_succAbove, Fin.val_last, Fin.val_zero, elim2]; split_ifs <;> first | omega | (simp_all; done) | (simp_all; omega)
+
+end Ident
+
+
+section Assembled
+variable {R : Type*} [CommRing R]
+
+/-- **Row relation 1, general `m`, in coordinates.** `v` = parent cross vector, `w` = subfamily
+cross vector, `C₁` = Cramer coefficient of `P_{m+1}`:
+`v_{m+1}·C₁ + (-1)^m (Q₀(v)·Q_m(w) − Q_m(v)·Q₀(w)) = 0`. (`m = 2`: `rowRel1`, `C₁ = −k0`.) -/
+theorem rowRel1_gen (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    crossVec (KP (2 * m + 2) x y) ⟨m + 1, by omega⟩ *
+        cramerCoef (subRows m x y i) (elim1 m) ⟨m + 1, by omega⟩ +
+      (-1) ^ m * (crossVec (KP (2 * m + 2) x y) ⟨m + 2, by omega⟩ * subVec m x y i (Fin.last _) -
+        crossVec (KP (2 * m + 2) x y) (Fin.last _) * subVec m x y i ⟨m + 1, by omega⟩) = 0 := by
+  have h := rowRelGen1 m hm x y i
+  rw [cramer1_Q0 m hm, cramer1_Qm m hm] at h
+  simp only [pow_succ, pow_mul, neg_one_sq, one_pow] at h
+  linear_combination h
+
+/-- **Row relation 2, general `m`, in coordinates.**
+`−P₀(v)·Q_m(w) + v_{m+1}·C₂ + Q_m(v)·P₀(w) = 0`. (`m = 2`: `rowRel2`, `C₂ = k2`.) -/
+theorem rowRel2_gen (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    -(crossVec (KP (2 * m + 2) x y) 0 * subVec m x y i (Fin.last _)) +
+      crossVec (KP (2 * m + 2) x y) ⟨m + 1, by omega⟩ *
+        cramerCoef (subRows m x y i) (elim2 m) ⟨m + 1, by omega⟩ +
+      crossVec (KP (2 * m + 2) x y) (Fin.last _) * subVec m x y i 0 = 0 := by
+  have h := rowRelGen2 m x y i
+  rw [cramer2_P0 m hm, cramer2_Qm m hm] at h
+  simp only [pow_succ, pow_zero, pow_mul, neg_one_sq, one_pow] at h
+  linear_combination h
+
+/-- `m = 2` instance of `rowRel1_gen`, with `w` read through the existing closed forms
+(`Q₀(w) = k1`, `Q₂(w) = kA57`); compare `rowRel1 : −k0·v3 + A57·v4 − k1·v6 = 0`. -/
+theorem rowRel1_m2 (x y : Fin 6 → R) (i : Fin 6) :
+    crossVec (KP 6 x y) 3 * cramerCoef (subRows 2 x y i) (elim1 2) 3 +
+      (kA57 (x (i.succAbove 0)) (x (i.succAbove 1)) (x (i.succAbove 2)) (x (i.succAbove 3))
+          (x (i.succAbove 4)) (y (i.succAbove 0)) (y (i.succAbove 1)) (y (i.succAbove 2))
+          (y (i.succAbove 3)) (y (i.succAbove 4)) * crossVec (KP 6 x y) 4 -
+        k1 (x (i.succAbove 0)) (x (i.succAbove 1)) (x (i.succAbove 2)) (x (i.succAbove 3))
+          (x (i.succAbove 4)) (y (i.succAbove 0)) (y (i.succAbove 1)) (y (i.succAbove 2))
+          (y (i.succAbove 3)) (y (i.succAbove 4)) * crossVec (KP 6 x y) 6) = 0 := by
+  have h := rowRel1_gen 2 (by norm_num) x y i
+  simp only [subVec, crossVec_KP5_Q0, crossVec_KP5_Q2, Function.comp_apply] at h
+  have e5 : (Fin.last (2 * 2 + 1) : Fin 6) = 5 := rfl
+  have e3 : (⟨2 + 1, by omega⟩ : Fin 6) = 3 := rfl
+  rw [e5, e3, crossVec_KP5_Q2, crossVec_KP5_Q0] at h
+  simp only [Function.comp_apply] at h
+  have a0 : crossVec (KP (2 * 2 + 2) x y) 0 = crossVec (KP 6 x y) 0 := rfl
+  have a3 : crossVec (KP (2 * 2 + 2) x y) ⟨2 + 1, by omega⟩ = crossVec (KP 6 x y) 3 := rfl
+  have a4 : crossVec (KP (2 * 2 + 2) x y) ⟨2 + 2, by omega⟩ = crossVec (KP 6 x y) 4 := rfl
+  have a6 : crossVec (KP (2 * 2 + 2) x y) (Fin.last _) = crossVec (KP 6 x y) 6 := rfl
+  have b1 : cramerCoef (subRows 2 x y i) (elim1 2) ⟨2 + 1, by omega⟩ =
+    cramerCoef (subRows 2 x y i) (elim1 2) 3 := rfl
+  have b2 : cramerCoef (subRows 2 x y i) (elim2 2) ⟨2 + 1, by omega⟩ =
+    cramerCoef (subRows 2 x y i) (elim2 2) 3 := rfl
+  rw [a3, a6] at h
+  try rw [b1] at h
+  try rw [b2] at h
+  try rw [a0] at h
+  try rw [a4] at h
+  linear_combination h
+
+/-- `m = 2` instance of `rowRel2_gen` (`P₀(w) = k3`); compare
+`rowRel2 : −A57·v0 + k2·v3 + k3·v6 = 0`. -/
+theorem rowRel2_m2 (x y : Fin 6 → R) (i : Fin 6) :
+    -(crossVec (KP 6 x y) 0 * kA57 (x (i.succAbove 0)) (x (i.succAbove 1)) (x (i.succAbove 2))
+        (x (i.succAbove 3)) (x (i.succAbove 4)) (y (i.succAbove 0)) (y (i.succAbove 1))
+        (y (i.succAbove 2)) (y (i.succAbove 3)) (y (i.succAbove 4))) +
+      crossVec (KP 6 x y) 3 * cramerCoef (subRows 2 x y i) (elim2 2) 3 +
+      crossVec (KP 6 x y) 6 * k3 (x (i.succAbove 0)) (x (i.succAbove 1)) (x (i.succAbove 2))
+        (x (i.succAbove 3)) (x (i.succAbove 4)) (y (i.succAbove 0)) (y (i.succAbove 1))
+        (y (i.succAbove 2)) (y (i.succAbove 3)) (y (i.succAbove 4)) = 0 := by
+  have h := rowRel2_gen 2 (by norm_num) x y i
+  have e5 : (Fin.last (2 * 2 + 1) : Fin 6) = 5 := rfl
+  simp only [subVec] at h
+  rw [e5, crossVec_KP5_Q2, crossVec_KP5_P0] at h
+  simp only [Function.comp_apply] at h
+  have a0 : crossVec (KP (2 * 2 + 2) x y) 0 = crossVec (KP 6 x y) 0 := rfl
+  have a3 : crossVec (KP (2 * 2 + 2) x y) ⟨2 + 1, by omega⟩ = crossVec (KP 6 x y) 3 := rfl
+  have a4 : crossVec (KP (2 * 2 + 2) x y) ⟨2 + 2, by omega⟩ = crossVec (KP 6 x y) 4 := rfl
+  have a6 : crossVec (KP (2 * 2 + 2) x y) (Fin.last _) = crossVec (KP 6 x y) 6 := rfl
+  have b1 : cramerCoef (subRows 2 x y i) (elim1 2) ⟨2 + 1, by omega⟩ =
+    cramerCoef (subRows 2 x y i) (elim1 2) 3 := rfl
+  have b2 : cramerCoef (subRows 2 x y i) (elim2 2) ⟨2 + 1, by omega⟩ =
+    cramerCoef (subRows 2 x y i) (elim2 2) 3 := rfl
+  rw [a3, a6] at h
+  try rw [b1] at h
+  try rw [b2] at h
+  try rw [a0] at h
+  try rw [a4] at h
+  linear_combination h
+
+end Assembled
+
+
+section Cleared
+variable {R : Type*} [CommRing R]
+
+/-- **General-`m` cleared step identity (linear half of `StepEven m`).** With `v` the parent and
+`w` the subfamily cross vector, `C₁, C₂` the two Cramer coefficients of `P_{m+1}`:
+`−v₀ v_{m+1} C₁ + (−1)^m (v₀ v_last Q₀(w) − v_{m+2} v_{m+1} C₂ − v_{m+2} v_last P₀(w)) = 0`.
+This is `(−v₀)·rowRel1_gen − (−1)^m v_{m+2}·rowRel2_gen`; at `m = 2` it is the identity used in
+`stepEven_two` (`C₁ = −k0`, `C₂ = k2`). -/
+theorem stepEven_cleared_gen (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    -(crossVec (KP (2 * m + 2) x y) 0 * crossVec (KP (2 * m + 2) x y) ⟨m + 1, by omega⟩ *
+        cramerCoef (subRows m x y i) (elim1 m) ⟨m + 1, by omega⟩) +
+      (-1) ^ m * (crossVec (KP (2 * m + 2) x y) 0 * crossVec (KP (2 * m + 2) x y) (Fin.last _) *
+          subVec m x y i ⟨m + 1, by omega⟩ -
+        crossVec (KP (2 * m + 2) x y) ⟨m + 2, by omega⟩ * crossVec (KP (2 * m + 2) x y) ⟨m + 1, by omega⟩ *
+          cramerCoef (subRows m x y i) (elim2 m) ⟨m + 1, by omega⟩ -
+        crossVec (KP (2 * m + 2) x y) ⟨m + 2, by omega⟩ * crossVec (KP (2 * m + 2) x y) (Fin.last _) *
+          subVec m x y i 0) = 0 := by
+  linear_combination (-crossVec (KP (2 * m + 2) x y) 0) * rowRel1_gen m hm x y i -
+    (-1) ^ m * crossVec (KP (2 * m + 2) x y) ⟨m + 2, by omega⟩ * rowRel2_gen m hm x y i
+
+end Cleared
+
+end Clifford.MorleyKernel
+
+/-! # Paper L / J8: odd-size column reversal, the four odd-size facts, and `StepEven m`
+
+Everything below is new; the prefix above is `scratch/CramerStep.lean` verbatim.
+
+Note. Swapping `x ↔ y` does **not** permute the columns of `KP (2m+1) x y` itself: the swap
+sends the `P`-block monomials `x^a y^(m+1-a)` (`a ≤ m`) to `x^(m+1-a) y^a`, and `x^(m+1)` is
+not a column of `KP (2m+1) x y`. The swap is a block reversal onto `KPhi m x y`, the
+`(2m+1) × (2m+2)` matrix with columns `P_1 … P_{m+1}, Q_0 … Q_m` (the parent columns minus
+`P_0`; for a subfamily it is `subRows` with column `P_0` removed, `KPhi_sub_eq`). -/
+
+namespace Clifford.MorleyKernel
+open Complex ComplexConjugate Matrix Equiv
+
+section Odd
+variable {R : Type*} [CommRing R]
+
+/-- Columns `P_1 … P_{m+1}` (`(-x)^(j+1) y^(m-j)`, `j ≤ m`) and `Q_0 … Q_m` (as in `KP (2m+1)`). -/
+def KPhi (m : ℕ) (x y : Fin (2 * m + 1) → R) : Matrix (Fin (2 * m + 1)) (Fin (2 * m + 2)) R :=
+  fun k j => if (j : ℕ) ≤ m then (-x k) ^ ((j : ℕ) + 1) * y k ^ (m - j)
+    else -((-x k) ^ ((j : ℕ) - (m + 1)) * y k ^ (m - ((j : ℕ) - (m + 1))))
+
+/-- `KPhi` of a subfamily = the subfamily rows of the parent with column `P_0` removed. -/
+theorem KPhi_sub_eq (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    KPhi m (x ∘ i.succAbove) (y ∘ i.succAbove) = (subRows m x y i).submatrix id Fin.succ := by
+  ext k j
+  have e : (2 * m + 2) / 2 = m + 1 := by omega
+  simp only [subRows, Matrix.submatrix_apply, KP, KPhi, Function.comp_apply, e, id, Fin.val_succ]
+  split_ifs <;> first | (exfalso; omega) | rfl | (congr 2 <;> omega) | (congr 3 <;> omega)
+
+def blockEquivOdd (m : ℕ) : Fin (m + 1) ⊕ Fin (m + 1) ≃ Fin (2 * m + 1 + 1) :=
+  finSumFinEquiv.trans (finCongr (by omega))
+
+/-- Reverse within each block of `Fin (2m+2)`: `j ↦ m - j` (`j ≤ m`), `j ↦ 3m+2-j` (`j > m`). -/
+def blockRevOdd (m : ℕ) : Perm (Fin (2 * m + 1 + 1)) :=
+  (blockEquivOdd m).permCongr (Equiv.sumCongr Fin.revPerm Fin.revPerm)
+
+theorem blockEquivOdd_inl (m : ℕ) (a : Fin (m + 1)) : ((blockEquivOdd m (Sum.inl a)) : ℕ) = a := by
+  simp [blockEquivOdd]
+
+theorem blockEquivOdd_inr (m : ℕ) (b : Fin (m + 1)) :
+    ((blockEquivOdd m (Sum.inr b)) : ℕ) = m + 1 + b := by
+  simp [blockEquivOdd]; omega
+
+theorem blockRevOdd_blockEquivOdd (m : ℕ) (s : Fin (m + 1) ⊕ Fin (m + 1)) :
+    blockRevOdd m (blockEquivOdd m s) =
+      blockEquivOdd m (Equiv.sumCongr Fin.revPerm Fin.revPerm s) := by
+  simp [blockRevOdd, Equiv.permCongr_apply]
+
+theorem blockRevOdd_val (m : ℕ) (j : Fin (2 * m + 1 + 1)) :
+    ((blockRevOdd m j : Fin _) : ℕ) = if (j : ℕ) ≤ m then m - j else 3 * m + 2 - j := by
+  obtain ⟨s, rfl⟩ := (blockEquivOdd m).surjective j
+  rw [blockRevOdd_blockEquivOdd]
+  rcases s with a | b
+  · simp only [Equiv.sumCongr_apply, Sum.map_inl, blockEquivOdd_inl, Fin.revPerm_apply, Fin.val_rev]
+    rw [if_pos (by omega)]; omega
+  · simp only [Equiv.sumCongr_apply, Sum.map_inr, blockEquivOdd_inr, Fin.revPerm_apply, Fin.val_rev]
+    rw [if_neg (by omega)]; omega
+
+/-- The two block reversals have equal sign, so `sign (blockRevOdd m) = 1` for every `m`. -/
+theorem sign_blockRevOdd (m : ℕ) : Perm.sign (blockRevOdd m) = 1 := by
+  rw [blockRevOdd, Perm.sign_permCongr, Perm.sign_sumCongr, Int.units_mul_self]
+
+/-- Column scalars: `(-1)^(m+1)` on the `P`-block, `(-1)^m` on the `Q`-block. -/
+def blockSignOdd (m : ℕ) (j : Fin (2 * m + 1 + 1)) : R :=
+  if (j : ℕ) ≤ m then (-1) ^ (m + 1) else (-1) ^ m
+
+theorem blockSignOdd_sq (m : ℕ) (j : Fin (2 * m + 1 + 1)) :
+    (blockSignOdd m j : R) * blockSignOdd m j = 1 := by
+  unfold blockSignOdd; split_ifs <;> (rw [← pow_add]; exact Even.neg_one_pow ⟨_, rfl⟩)
+
+theorem prod_blockSignOdd (m : ℕ) : ∏ l, (blockSignOdd m l : R) = (-1) ^ (m + 1) := by
+  rw [← (blockEquivOdd m).prod_comp, Fintype.prod_sum_type]
+  simp only [blockSignOdd, blockEquivOdd_inl, blockEquivOdd_inr]
+  have h1 : ∀ a : Fin (m + 1), ((a : ℕ) ≤ m) := fun a => by omega
+  have h2 : ∀ b : Fin (m + 1), ¬ (m + 1 + (b : ℕ) ≤ m) := fun b => by omega
+  simp only [h1, h2, if_true, if_false, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+  rw [← pow_mul, ← pow_mul, ← pow_add,
+    show (m + 1) * (m + 1) + m * (m + 1) = (m + 1) + 2 * (m * (m + 1)) by ring,
+    pow_add, pow_mul, neg_one_sq, one_pow, mul_one]
+
+/-- **Odd-size swap = block reversal onto `KPhi`** (analogue of `KP_swap_entry`). -/
+theorem KP_swap_entry_odd (m : ℕ) (x y : Fin (2 * m + 1) → R)
+    (k : Fin (2 * m + 1)) (j : Fin (2 * m + 1 + 1)) :
+    KP (2 * m + 1) y x k j = blockSignOdd m j * KPhi m x y k (blockRevOdd m j) := by
+  have e1 : (2 * m + 1) / 2 = m := by omega
+  have e2 : 2 * m + 1 - m = m + 1 := by omega
+  have hv := blockRevOdd_val m j
+  simp only [KP, KPhi, blockSignOdd, e1, e2]
+  by_cases hj : (j : ℕ) ≤ m
+  · rw [if_pos hj] at hv
+    rw [if_pos hj, if_pos hj, if_pos (by omega), hv]
+    obtain ⟨b, hb⟩ : ∃ b, m = j + b := ⟨m - j, by omega⟩
+    rw [show m + 1 - (j : ℕ) = b + 1 by omega, show m - (m - (j : ℕ)) = (j : ℕ) by omega,
+      show m - (j : ℕ) + 1 = b + 1 by omega, aux_pow_swap, show (j : ℕ) + (b + 1) = m + 1 by omega]
+  · rw [if_neg hj] at hv
+    rw [if_neg hj, if_neg hj, if_neg (by omega), hv]
+    obtain ⟨c, hc⟩ : ∃ c, m = ((j : ℕ) - (m + 1)) + c := ⟨m - ((j : ℕ) - (m + 1)), by omega⟩
+    rw [show m + 1 - 1 - ((j : ℕ) - (m + 1)) = c by omega,
+      show 3 * m + 2 - (j : ℕ) - (m + 1) = c by omega,
+      show m - c = (j : ℕ) - (m + 1) by omega]
+    rw [aux_pow_swap, show (j : ℕ) - (m + 1) + c = m by omega]; ring
+
+/-- The swap through `crossVec_colPerm`: `crossVec (KP y x) j = d_j (-1)^(m+1) crossVec (KPhi x y) (σ j)`. -/
+theorem crossVec_KP_odd_swap (m : ℕ) (x y : Fin (2 * m + 1) → R) (j : Fin (2 * m + 1 + 1)) :
+    crossVec (KP (2 * m + 1) y x) j =
+      blockSignOdd m j * (-1) ^ (m + 1) * crossVec (KPhi m x y) (blockRevOdd m j) := by
+  have H := crossVec_colPerm (KPhi m x y) (KP (2 * m + 1) y x) (blockRevOdd m)
+    (blockSignOdd m) (KP_swap_entry_odd m x y) j
+  rw [prod_blockSignOdd, sign_blockRevOdd] at H
+  simp only [Units.val_one, Int.cast_one, mul_one] at H
+  linear_combination (blockSignOdd m j : R) * H - crossVec (KP (2 * m + 1) y x) j * blockSignOdd_sq (R := R) m j
+
+/-- `KPhi` without `P_{m+1}` is `KP (2m+1)` without `P_0`. -/
+theorem KPhi_del_m (m : ℕ) (x y : Fin (2 * m + 1) → R) :
+    (KPhi m x y).submatrix id (⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove =
+      (KP (2 * m + 1) x y).submatrix id (0 : Fin (2 * m + 2)).succAbove := by
+  ext k l
+  have e1 : (2 * m + 1) / 2 = m := by omega
+  have hl := val_succAbove (⟨m, by omega⟩ : Fin (2 * m + 2)) l
+  simp only [Fin.val_mk] at hl
+  simp only [Matrix.submatrix_apply, id, KPhi, KP, e1, Fin.succAbove_zero, Fin.val_succ, hl]
+  split_ifs <;> first | (exfalso; omega) | rfl | (congr 2 <;> omega) | (congr 3 <;> omega)
+
+/-- **Fact 1 (ring form).** `crossVec (KP (2m+1) y x) 0 = (-1)^m crossVec (KP (2m+1) x y) 0`. -/
+theorem crossVec_KP_odd_swap_P0 (m : ℕ) (x y : Fin (2 * m + 1) → R) :
+    crossVec (KP (2 * m + 1) y x) 0 = (-1) ^ m * crossVec (KP (2 * m + 1) x y) 0 := by
+  rw [crossVec_KP_odd_swap]
+  have hσ : blockRevOdd m 0 = ⟨m, by omega⟩ := by ext; rw [blockRevOdd_val]; simp
+  have hs : (blockSignOdd m (0 : Fin (2 * m + 1 + 1)) : R) = (-1) ^ (m + 1) := by
+    simp [blockSignOdd]
+  rw [hσ, hs]
+  have hc : crossVec (KPhi m x y) ⟨m, by omega⟩ = (-1) ^ m * crossVec (KP (2 * m + 1) x y) 0 := by
+    simp only [crossVec, KPhi_del_m, Fin.val_zero, pow_zero, one_mul]
+  rw [hc]
+  have hu : ((-1 : R) ^ (m + 1)) * (-1) ^ (m + 1) = 1 := by
+    rw [← pow_add]; exact Even.neg_one_pow ⟨m + 1, rfl⟩
+  linear_combination ((-1 : R) ^ m * crossVec (KP (2 * m + 1) x y) 0) * hu
+
+/-- **Fact 3 (ring form).** `crossVec (KP (2m+1) y x) Q_m = - A′`, `A′ = crossVec (KPhi m x y) (m+1)`
+(the maximal minor of the parent subfamily rows deleting `P_0` and `Q_0`; `m = 2`: `kA46`). -/
+theorem crossVec_KP_odd_swap_last (m : ℕ) (x y : Fin (2 * m + 1) → R) :
+    crossVec (KP (2 * m + 1) y x) (Fin.last _) = -crossVec (KPhi m x y) ⟨m + 1, by omega⟩ := by
+  rw [crossVec_KP_odd_swap]
+  have hσ : blockRevOdd m (Fin.last _) = ⟨m + 1, by omega⟩ := by
+    ext; rw [blockRevOdd_val, Fin.val_last, if_neg (by omega)]; show 3 * m + 2 - (2 * m + 1) = m + 1; omega
+  have hs : (blockSignOdd m (Fin.last (2 * m + 1)) : R) = (-1) ^ m := by
+    simp only [blockSignOdd, Fin.val_last]; rw [if_neg (by omega)]
+  rw [hσ, hs]
+  have hu : ((-1 : R) ^ m) * (-1) ^ m = 1 := by
+    rw [← pow_add]; exact Even.neg_one_pow ⟨m, rfl⟩
+  rw [pow_succ]
+  linear_combination (-crossVec (KPhi m x y) ⟨m + 1, by omega⟩) * hu
+
+/-- **Fact 2 (ring form), swap half.** `crossVec (KP (2m+1) y x) Q_0 = - crossVec (KPhi m x y) last`. -/
+theorem crossVec_KP_odd_swap_Q0 (m : ℕ) (x y : Fin (2 * m + 1) → R) :
+    crossVec (KP (2 * m + 1) y x) ⟨m + 1, by omega⟩ = -crossVec (KPhi m x y) (Fin.last _) := by
+  rw [crossVec_KP_odd_swap]
+  have hσ : blockRevOdd m ⟨m + 1, by omega⟩ = Fin.last _ := by
+    ext; rw [blockRevOdd_val, Fin.val_last]; simp only [Fin.val_mk]; rw [if_neg (by omega)]; omega
+  have hs : (blockSignOdd m (⟨m + 1, by omega⟩ : Fin (2 * m + 1 + 1)) : R) = (-1) ^ m := by
+    simp only [blockSignOdd, Fin.val_mk]; rw [if_neg (by omega)]
+  rw [hσ, hs]
+  have hu : ((-1 : R) ^ m) * (-1) ^ m = 1 := by
+    rw [← pow_add]; exact Even.neg_one_pow ⟨m, rfl⟩
+  rw [pow_succ]
+  linear_combination (-crossVec (KPhi m x y) (Fin.last _)) * hu
+
+/-- `C₂` as a `KPhi` coordinate: `C₂ = (-1)^m (-1)^(2m+1) crossVec (KPhi (sub)) last`. -/
+theorem cramer2_Pm1 (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    cramerCoef (subRows m x y i) (elim2 m) ⟨m + 1, by omega⟩ =
+      (-1) ^ m * (-1) ^ (2 * m + 1) * crossVec (KPhi m (x ∘ i.succAbove) (y ∘ i.succAbove)) (Fin.last _) := by
+  refine cramerCoef_eq_crossVec _ _ _ _ (Fin.last _) ⟨m, by omega⟩ (fun r => ?_) (fun r e => ?_)
+  · rw [KPhi_sub_eq]; simp only [Matrix.submatrix_apply, id]; congr 1; ext
+    simp only [Fin.val_succ, val_succAbove, Fin.val_last, Fin.val_mk]; split_ifs <;> omega
+  · rw [KPhi_sub_eq]; simp only [Matrix.submatrix_apply, id]; congr 1; ext
+    simp only [Fin.val_succ, val_succAbove, Fin.val_last, Fin.val_mk, elim2]
+    split_ifs <;> simp only [Fin.val_mk] at * <;> omega
+
+end Odd
+
+/-! ### The conjugation facts over `ℂ` -/
+
+/-- **Fact 1.** `conj w₀ = (-1)^m w₀` for the odd cross vector. -/
+theorem conj_crossVec_odd_P0 (m : ℕ) (c : Fin (2 * m + 1) → ℂ) :
+    conj (crossVec (KP (2 * m + 1) c (fun k => conj (c k))) 0) =
+      (-1) ^ m * crossVec (KP (2 * m + 1) c (fun k => conj (c k))) 0 := by
+  rw [conj_crossVec_KP, crossVec_KP_odd_swap_P0]
+
+/-- **Fact 3.** `conj w_last = -A′`, `A′ = crossVec (KPhi m c (conj c)) (m+1)`. -/
+theorem conj_crossVec_odd_last (m : ℕ) (c : Fin (2 * m + 1) → ℂ) :
+    conj (crossVec (KP (2 * m + 1) c (fun k => conj (c k))) (Fin.last _)) =
+      -crossVec (KPhi m c (fun k => conj (c k))) ⟨m + 1, by omega⟩ := by
+  rw [conj_crossVec_KP, crossVec_KP_odd_swap_last]
+
+/-- **Fact 2.** `conj w_{m+1} = (-1)^m C₂` for the subfamily vector `w`. -/
+theorem conj_subVec_Q0 (m : ℕ) (c : Fin (2 * m + 2) → ℂ) (i : Fin (2 * m + 2)) :
+    conj (subVec m c (fun k => conj (c k)) i ⟨m + 1, by omega⟩) =
+      (-1) ^ m * cramerCoef (subRows m c (fun k => conj (c k)) i) (elim2 m) ⟨m + 1, by omega⟩ := by
+  rw [cramer2_Pm1, subVec]
+  rw [show ((fun k => conj (c k)) ∘ i.succAbove) = fun k => conj ((c ∘ i.succAbove) k) from rfl]
+  rw [conj_crossVec_KP (2 * m + 1) (c ∘ i.succAbove), crossVec_KP_odd_swap_Q0]
+  have hu : ((-1 : ℂ) ^ m) * (-1) ^ m = 1 := by
+    rw [← pow_add]; exact Even.neg_one_pow ⟨m, rfl⟩
+  have h2 : (-1 : ℂ) ^ (2 * m + 1) = -1 := by rw [pow_succ, pow_mul, neg_one_sq, one_pow, one_mul]
+  rw [h2]
+  linear_combination (crossVec (KPhi m (c ∘ i.succAbove) (fun k => conj ((c ∘ i.succAbove) k)))
+    (Fin.last _)) * hu
+
+end Clifford.MorleyKernel
+
+namespace Clifford.MorleyKernel
+open Complex ComplexConjugate Matrix Equiv
+
+/-! ### Fact 4: the three-term Plücker relation, general `m` (via `cramer_three`) -/
+
+section Pl
+variable {R : Type*} [CommRing R]
+
+/-- Eliminated columns for fact 4: `P₁ … P_{m+1}, Q₁ … Q_{m-1}` (kept: `P₀, Q₀, Q_m`). -/
+def elim3 (m : ℕ) : Fin (2 * m) → Fin (2 * m + 3) :=
+  fun e => if (e : ℕ) ≤ m then ⟨e + 1, by omega⟩ else ⟨e + 2, by omega⟩
+
+/-- The subfamily vector `w`, re-inserted with a `0` at column `P_{m+1}`, is a kernel vector of
+the subfamily rows of the parent matrix. -/
+macro "fin_idx" : tactic => `(tactic| first | done | (
+  ext
+  try simp only [Fin.succAbove_zero, Fin.succAbove_last, Fin.val_succ, Fin.val_castSucc,
+    val_succAbove, Fin.val_last, Fin.val_zero, Fin.val_mk, elim1, elim2, elim3, id,
+    apply_ite Fin.val, Fin.val_mk] at *
+  all_goals ((try split_ifs) <;> (try simp only [Fin.val_mk, Fin.val_zero] at *) <;> omega)))
+
+theorem ins_eval {n : ℕ} (p : Fin (n + 1)) (w : Fin n → R) (k : Fin (n + 1)) (j : Fin n)
+    (hk : k = p.succAbove j) : Fin.insertNth (α := fun _ => R) p 0 w k = w j := by
+  subst hk; simp
+
+theorem subRows_mulVec_ins (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    subRows m x y i *ᵥ Fin.insertNth (α := fun _ => R) (⟨m + 1, by omega⟩ : Fin (2 * m + 3)) 0 (subVec m x y i) = 0 := by
+  funext r
+  have h := congrFun (mulVec_crossVec (KP (2 * m + 1) (x ∘ i.succAbove) (y ∘ i.succAbove))) r
+  simp only [mulVec, dotProduct, Pi.zero_apply] at h ⊢
+  rw [Fin.sum_univ_succAbove _ (⟨m + 1, by omega⟩ : Fin (2 * m + 3))]
+  simp only [Fin.insertNth_apply_same, mul_zero, zero_add, Fin.insertNth_apply_succAbove, subRows_entry]
+  exact h
+
+theorem cramer3_P0 (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    cramerCoef (subRows m x y i) (elim3 m) 0 =
+      (-1) ^ (m + 1) * cramerCoef (subRows m x y i) (elim1 m) ⟨m + 1, by omega⟩ := by
+  set N := (subRows m x y i).submatrix id (Fin.succAbove (⟨m + 2, by omega⟩ : Fin (2 * m + 3)))
+  have h1 : cramerCoef (subRows m x y i) (elim3 m) 0 = _ :=
+    cramerCoef_eq_crossVec (subRows m x y i) (elim3 m) 0 N (Fin.last _) 0
+    (fun r => by
+      simp only [N, Matrix.submatrix_apply, id]; congr 1 <;> fin_idx)
+    (fun r e => by
+      simp only [N, Matrix.submatrix_apply, id]; congr 1 <;> fin_idx)
+  have h2 : cramerCoef (subRows m x y i) (elim1 m) ⟨m + 1, by omega⟩ = _ :=
+    cramerCoef_eq_crossVec (subRows m x y i) (elim1 m) ⟨m + 1, by omega⟩ N (Fin.last _)
+    ⟨m + 1, by omega⟩
+    (fun r => by
+      simp only [N, Matrix.submatrix_apply, id]; congr 1 <;> fin_idx)
+    (fun r e => by
+      simp only [N, Matrix.submatrix_apply, id]; congr 1 <;> fin_idx)
+  rw [h1, h2]
+  simp only [Fin.val_zero, Fin.val_mk, Fin.val_last, pow_zero, one_mul]
+  have hu : ((-1 : R) ^ (m + 1)) * (-1) ^ (m + 1) = 1 := by
+    rw [← pow_add]; exact Even.neg_one_pow ⟨m + 1, rfl⟩
+  linear_combination (-((-1 : R) ^ (2 * m + 1) * crossVec N (Fin.last _))) * hu
+
+theorem cramer3_Q0 (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    cramerCoef (subRows m x y i) (elim3 m) ⟨m + 2, by omega⟩ =
+      -cramerCoef (subRows m x y i) (elim2 m) ⟨m + 1, by omega⟩ := by
+  rw [cramer2_Pm1]
+  rw [cramerCoef_eq_crossVec _ _ _ (KPhi m (x ∘ i.succAbove) (y ∘ i.succAbove)) (Fin.last _) ⟨m + 1, by omega⟩ (fun r => ?_) (fun r e => ?_)]
+  · simp only [Fin.val_mk, Fin.val_last, pow_succ, pow_mul, neg_one_sq, one_pow]; ring
+  · rw [KPhi_sub_eq]; simp only [Matrix.submatrix_apply, id]; congr 1 <;> fin_idx
+  · rw [KPhi_sub_eq]; simp only [Matrix.submatrix_apply, id]; congr 1 <;> fin_idx
+
+theorem cramer3_Qm (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    cramerCoef (subRows m x y i) (elim3 m) (Fin.last _) =
+      (-1) ^ (m + 1) * crossVec (KPhi m (x ∘ i.succAbove) (y ∘ i.succAbove)) ⟨m + 1, by omega⟩ := by
+  rw [cramerCoef_eq_crossVec _ _ _ (KPhi m (x ∘ i.succAbove) (y ∘ i.succAbove)) ⟨m + 1, by omega⟩ (Fin.last _) (fun r => ?_) (fun r e => ?_)]
+  · simp only [Fin.val_mk, Fin.val_last, pow_succ, pow_mul, neg_one_sq, one_pow, one_mul]; ring
+  · rw [KPhi_sub_eq]; simp only [Matrix.submatrix_apply, id]; congr 1 <;> fin_idx
+  · rw [KPhi_sub_eq]; simp only [Matrix.submatrix_apply, id]; congr 1 <;> fin_idx
+
+/-- **Fact 4 (Plücker, general `m`).** `w₀·C₁ + (-1)^m w_{m+1}·C₂ + w_last·A′ = 0`
+(`m = 2`: `-k3 k0 + k1 k2 + kA57 kA46 = 0`, i.e. `k0k3_sub_k1k2`). -/
+theorem plucker_odd (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+    subVec m x y i 0 * cramerCoef (subRows m x y i) (elim1 m) ⟨m + 1, by omega⟩ +
+      (-1) ^ m * subVec m x y i ⟨m + 1, by omega⟩ *
+        cramerCoef (subRows m x y i) (elim2 m) ⟨m + 1, by omega⟩ +
+      subVec m x y i (Fin.last _) *
+        crossVec (KPhi m (x ∘ i.succAbove) (y ∘ i.succAbove)) ⟨m + 1, by omega⟩ = 0 := by
+  have h := cramer_three _ (elim3 m) _ (subRows_mulVec_ins m x y i) 0 ⟨m + 2, by omega⟩ (Fin.last _)
+    (by simp [Fin.ext_iff]) (by simp [Fin.ext_iff]) (by simp [Fin.ext_iff]; omega)
+    (by
+      intro k ha hb hc
+      simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk] at ha hb hc
+      by_cases hk : (k : ℕ) ≤ m + 1
+      · exact ⟨⟨k - 1, by omega⟩, by ext; simp only [elim3]; split_ifs <;> (try simp only [Fin.val_mk]) <;> omega⟩
+      · exact ⟨⟨k - 2, by omega⟩, by ext; simp only [elim3]; split_ifs <;> (try simp only [Fin.val_mk]) <;> omega⟩)
+  rw [ins_eval _ _ 0 0 (by ext; rw [val_succAbove, if_pos (by simp)]; try simp),
+    ins_eval _ _ ⟨m + 2, by omega⟩ ⟨m + 1, by omega⟩ (by ext; rw [val_succAbove, if_neg (by simp)]; try simp),
+    ins_eval _ _ (Fin.last _) (Fin.last _) (by ext; rw [val_succAbove, if_neg (by simp; omega)]; try simp),
+    cramer3_P0 m hm, cramer3_Q0 m hm, cramer3_Qm m hm, pow_succ] at h
+  have hu : ((-1 : R) ^ m) * (-1) ^ m = 1 := by
+    rw [← pow_add]; exact Even.neg_one_pow ⟨m, rfl⟩
+  linear_combination (-(-1 : R) ^ m) * h -
+    (subVec m x y i 0 * cramerCoef (subRows m x y i) (elim1 m) ⟨m + 1, by omega⟩ +
+      subVec m x y i (Fin.last _) *
+        crossVec (KPhi m (x ∘ i.succAbove) (y ∘ i.succAbove)) ⟨m + 1, by omega⟩) * hu
+
+end Pl
+
+/-! ### `StepEven m` for all `m ≥ 1`, and the acceptance test `StepEven 3` -/
+
+theorem stepEven_alg {K : Type*} [Field K] (s w0 w1 wl C1 C2 A v0 v1 v2 vl z zb : K)
+    (hv1 : v1 ≠ 0) (hv0 : v0 ≠ 0) (P : w0 * C1 + s * w1 * C2 + wl * A = 0)
+    (CL : -(v0 * v1 * C1) + s * (v0 * vl * w1 - v2 * v1 * C2 - v2 * vl * w0) = 0)
+    (hA : z * v1 = -vl) (hB : zb * v0 = v2) :
+    s * w0 * w0 * z * zb - s * w0 * w1 * z - w0 * (s * C2) * zb + w1 * (s * C2) - wl * -A = 0 := by
+  have key : (v1 * v0) * (s * w0 * w0 * z * zb - s * w0 * w1 * z - w0 * (s * C2) * zb +
+      w1 * (s * C2) - wl * -A) = 0 := by
+    linear_combination (v1 * v0) * P + w0 * CL + w0 * (s * w0 * (zb * v0) - s * w1 * v0) * hA -
+      w0 * (s * w0 * vl + s * C2 * v1) * hB
+  exact (mul_eq_zero.1 key).resolve_left (mul_ne_zero hv1 hv0)
+
+/-- **`StepEven m` for every `m ≥ 1`.** -/
+theorem stepEven_gen (m : ℕ) (hm : 1 ≤ m) : StepEven m := by
+  intro c hc hP i
+  have hv0 := crossVec_even_P0_ne_zero m c hP
+  have F1 := conj_crossVec_odd_P0 m (c ∘ i.succAbove)
+  have F3 := conj_crossVec_odd_last m (c ∘ i.succAbove)
+  have F2 : conj (crossVec (KP (2 * m + 1) (c ∘ i.succAbove) (fun k => conj ((c ∘ i.succAbove) k)))
+      ⟨m + 1, by omega⟩) = (-1) ^ m *
+        cramerCoef (subRows m c (fun k => conj (c k)) i) (elim2 m) ⟨m + 1, by omega⟩ :=
+    conj_subVec_Q0 m c i
+  have hzc := conj_levelPointN_even m c
+  have e : (⟨(2 * m + 2) / 2, by omega⟩ : Fin (2 * m + 2 + 1)) = ⟨m + 1, by omega⟩ := by
+    ext; exact (by omega : (2 * m + 2) / 2 = m + 1)
+  have hA : levelPointN (2 * m + 2) (crossVec (KP (2 * m + 2) c (fun k => conj (c k)))) *
+      crossVec (KP (2 * m + 2) c (fun k => conj (c k))) ⟨m + 1, by omega⟩ =
+      -crossVec (KP (2 * m + 2) c (fun k => conj (c k))) (Fin.last _) := by
+    rw [levelPointN, e, div_mul_cancel₀ _ hP]
+  unfold oddCircleEq
+  rw [F1, F2, F3, hzc]
+  exact stepEven_alg _ _ _ _ _ _ _ _ _ _ _ _ _ hP hv0
+    (plucker_odd m hm c (fun k => conj (c k)) i) (stepEven_cleared_gen m hm c (fun k => conj (c k)) i)
+    hA (div_mul_cancel₀ _ hv0)
+
+/-- **Acceptance test.** -/
+theorem stepEven_three : StepEven 3 := stepEven_gen 3 (by norm_num)
+
+end Clifford.MorleyKernel
+
+/-! # Paper L / J9: unconditional `StepOdd 2`
+
+Everything below is new; the prefix above is `scratch/OddStep.lean` verbatim.
+The extra `triP ≠ 0` hypothesis of `stepOdd_two_triP` is removed by a polynomial argument:
+`kK_dj_hom` is the Desnanot–Jacobi identity homogenised at the Miquel point (division-free,
+any commutative ring); `miquel_clifford_poly` cancels the factor `triP · ∏ xᵢyᵢ` in the domain
+`MvPolynomial (Fin 10) ℂ` and evaluates. -/
+
+namespace Clifford.MorleyKernel
+open Complex ComplexConjugate Matrix
+
+section Hom
+variable {R : Type*} [CommRing R]
+
+/-- **Division-free Desnanot–Jacobi.** `kK` homogenised at `(z : w) = (mN : mD)` and
+`(Z : W) = (mN' : mD')`, multiplied by the `triP` factor, vanishes identically. -/
+theorem kK_dj_hom (x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ : R) :
+    (x₁ * y₁ * x₂ * y₂ * x₃ * y₃ * triP x₁ x₂ x₃ y₁ y₂ y₃) *
+      (mD x₁ x₂ x₃ x₄ y₁ y₂ y₃ y₄ * mD y₁ y₂ y₃ y₄ x₁ x₂ x₃ x₄ * k0 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅
+        - mN x₁ x₂ x₃ x₄ y₁ y₂ y₃ y₄ * mD y₁ y₂ y₃ y₄ x₁ x₂ x₃ x₄ * k1 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅
+        - mN y₁ y₂ y₃ y₄ x₁ x₂ x₃ x₄ * mD x₁ x₂ x₃ x₄ y₁ y₂ y₃ y₄ * k2 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅
+        + mN x₁ x₂ x₃ x₄ y₁ y₂ y₃ y₄ * mN y₁ y₂ y₃ y₄ x₁ x₂ x₃ x₄ *
+            k3 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅) = 0 := by
+  have h00 := kK_dj x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ 0 0
+  have h10 := kK_dj x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ 1 0
+  have h01 := kK_dj x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ 0 1
+  have h11 := kK_dj x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ 1 1
+  rw [kK_expand] at h00 h10 h01 h11
+  set N := mN x₁ x₂ x₃ x₄ y₁ y₂ y₃ y₄
+  set D := mD x₁ x₂ x₃ x₄ y₁ y₂ y₃ y₄
+  set N' := mN y₁ y₂ y₃ y₄ x₁ x₂ x₃ x₄
+  set D' := mD y₁ y₂ y₃ y₄ x₁ x₂ x₃ x₄
+  linear_combination (D - N) * (D' - N') * h00 + N * (D' - N') * h10 + (D - N) * N' * h01
+    + N * N' * h11
+
+end Hom
+
+/-- The cleared Clifford-circle value at the Miquel point vanishes for **all** complex
+arguments (no non-collinearity hypothesis): polynomial cancellation in `MvPolynomial (Fin 10) ℂ`. -/
+theorem miquel_clifford_poly (x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ : ℂ) :
+    mD x₁ x₂ x₃ x₄ y₁ y₂ y₃ y₄ * mD y₁ y₂ y₃ y₄ x₁ x₂ x₃ x₄ * k0 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅
+        - mN x₁ x₂ x₃ x₄ y₁ y₂ y₃ y₄ * mD y₁ y₂ y₃ y₄ x₁ x₂ x₃ x₄ * k1 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅
+        - mN y₁ y₂ y₃ y₄ x₁ x₂ x₃ x₄ * mD x₁ x₂ x₃ x₄ y₁ y₂ y₃ y₄ * k2 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅
+        + mN x₁ x₂ x₃ x₄ y₁ y₂ y₃ y₄ * mN y₁ y₂ y₃ y₄ x₁ x₂ x₃ x₄ *
+            k3 x₁ x₂ x₃ x₄ x₅ y₁ y₂ y₃ y₄ y₅ = 0 := by
+  let X : Fin 10 → MvPolynomial (Fin 10) ℂ := MvPolynomial.X
+  have hP := kK_dj_hom (X 0) (X 1) (X 2) (X 3) (X 4) (X 5) (X 6) (X 7) (X 8) (X 9)
+  have hT : X 0 * X 5 * X 1 * X 6 * X 2 * X 7 * triP (X 0) (X 1) (X 2) (X 5) (X 6) (X 7) ≠ 0 := by
+    intro h
+    have h' := congrArg (MvPolynomial.eval (![1, 2, 3, 0, 0, 1, 4, 9, 0, 0] : Fin 10 → ℂ)) h
+    simp [X, triP, det3] at h'
+    norm_num at h'
+  have hH := (mul_eq_zero.1 hP).resolve_left hT
+  have h' := congrArg (MvPolynomial.eval (![x₁, x₂, x₃, x₄, x₅, y₁, y₂, y₃, y₄, y₅] : Fin 10 → ℂ)) hH
+  simp only [map_add, map_sub, map_mul, map_zero, map_k0, map_k1, map_k2, map_k3, map_mN, map_mD,
+    X, MvPolynomial.eval_X] at h'
+  simpa using h'
+
+/-- **`cliffordEq_miquel` without `triP`**: the Miquel point of the first four circles lies on
+the Clifford circle as soon as `mD ≠ 0`. -/
+theorem cliffordEq_miquel_noT {a b c d e : ℂ}
+    (hD : mD a b c d (conj a) (conj b) (conj c) (conj d) ≠ 0) :
+    cliffordEq a b c d e (miquel a b c d) = 0 := by
+  have hDb : mD (conj a) (conj b) (conj c) (conj d) a b c d ≠ 0 := by
+    rw [← conj_mD]; exact (map_ne_zero _).2 hD
+  have H := miquel_clifford_poly a b c d e (conj a) (conj b) (conj c) (conj d) (conj e)
+  have e1 := miquel_mul a b c d hD
+  have e2 := conj_miquel_mul a b c d hD
+  have e1' : mN a b c d (conj a) (conj b) (conj c) (conj d) =
+      miquel a b c d * mD a b c d (conj a) (conj b) (conj c) (conj d) := sub_eq_zero.1 e1
+  have e2' : mN (conj a) (conj b) (conj c) (conj d) a b c d =
+      conj (miquel a b c d) * mD (conj a) (conj b) (conj c) (conj d) a b c d := sub_eq_zero.1 e2
+  rw [e1', e2'] at H
+  rw [cliffordEq, kK_expand]
+  have hDD := mul_ne_zero hD hDb
+  refine (mul_eq_zero.1 ?_).resolve_left hDD
+  linear_combination H
+
+/-- **`StepOdd 2`** (unconditional: exactly the frozen statement's hypotheses). -/
+theorem stepOdd_two : StepOdd 2 := by
+  intro c hc i hP
+  rw [levelPointN_four_cross _ hP, oddCircleEq_five_cross]
+  have hD : mD (c (i.succAbove 0)) (c (i.succAbove 1)) (c (i.succAbove 2)) (c (i.succAbove 3))
+      (conj (c (i.succAbove 0))) (conj (c (i.succAbove 1))) (conj (c (i.succAbove 2)))
+      (conj (c (i.succAbove 3))) ≠ 0 := by
+    have h2 : crossVec (KP 4 (c ∘ i.succAbove) (fun k => conj ((c ∘ i.succAbove) k))) 2 ≠ 0 := hP
+    rwa [crossVec_KP4_P2] at h2
+  have H := cliffordEq_miquel_noT (e := c i) hD
+  simp only [Function.comp_apply]
+  refine mul_eq_zero_of_right _ ?_
+  fin_cases i
+  · rw [cliffordEq, kK_p23451] at H; exact H
+  · rw [cliffordEq, kK_p13452, neg_eq_zero] at H; exact H
+  · rw [cliffordEq, kK_p12453] at H; exact H
+  · rw [cliffordEq, kK_p12354, neg_eq_zero] at H; exact H
+  · exact H
+
+end Clifford.MorleyKernel
+
+#print axioms Clifford.MorleyKernel.stepOdd_two
+
+/-! ## J10: the odd-side Cramer kit (even subfamily inside an odd parent)
+
+Indexing: parent `KP (2m+3)` (so `StepOdd (m+1)`), subfamily `KP (2m+2)` on rows `i.succAbove`.
+Parent columns: `P₀ … P_{m+1}` (indices `0 … m+1`), `Q₀ … Q_{m+1}` (indices `m+2 … 2m+3`).
+Subfamily columns: `P₀ … P_{m+1}` (indices `0 … m+1`), `Q₀ … Q_m` (indices `m+2 … 2m+2`).
+
+**Parity identity.** No column deletion makes the parent rows *equal* to the subfamily matrix
+(parent entries have degrees `m+2` (`P`) / `m+1` (`Q`), subfamily entries `m+1` / `m`; deleting one
+column always leaves a degree-`(m+2)` column). The correct identity: deleting the **last** column
+(`Q_{m+1}`) gives the subfamily matrix with row `r` scaled by `y (i.succAbove r)`
+(`KP_sub_eq_odd`); shifting by one column (all but `P_{m+1}`) gives it scaled by `-x` (`subRowsOdd_succ`). -/
+
+namespace Clifford.MorleyKernel
+open Complex ComplexConjugate Matrix
+
+section OddGen
+variable {R : Type*} [CommRing R]
+
+/-- The `2m+2` rows of the odd parent `KP (2m+3)` belonging to the subfamily `c ∘ i.succAbove`. -/
+def subRowsOdd (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) :
+    Matrix (Fin (2 * m + 2)) (Fin (2 * m + 4)) R :=
+  (KP (2 * m + 3) x y).submatrix i.succAbove id
+
+theorem subRowsOdd_mulVec (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) :
+    subRowsOdd m x y i *ᵥ crossVec (KP (2 * m + 3) x y) = 0 := by
+  funext r
+  have := congrFun (mulVec_crossVec (KP (2 * m + 3) x y)) (i.succAbove r)
+  simpa [subRowsOdd, mulVec, dotProduct] using this
+
+/-- The subfamily matrix with row `r` scaled by `y (i.succAbove r)`. -/
+def subScaled (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) :
+    Matrix (Fin (2 * m + 2)) (Fin (2 * m + 3)) R :=
+  Matrix.of fun r l => y (i.succAbove r) * KP (2 * m + 2) (x ∘ i.succAbove) (y ∘ i.succAbove) r l
+
+/-- **Parity identity (odd parent, even subfamily).** Dropping row `i` and the last column
+`Q_{m+1}` of `KP (2m+3)` gives `KP (2m+2)` of the subfamily, row-scaled by `y`. -/
+theorem KP_sub_eq_odd (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) :
+    (subRowsOdd m x y i).submatrix id (Fin.last (2 * m + 3)).succAbove = subScaled m x y i := by
+  ext k j
+  have e : (2 * m + 3) / 2 = m + 1 := by omega
+  have e' : (2 * m + 2) / 2 = m + 1 := by omega
+  have hj := j.isLt
+  simp only [subRowsOdd, subScaled, Matrix.submatrix_apply, Matrix.of_apply, KP, Function.comp_apply,
+    e, e', id, Fin.succAbove_last, Fin.coe_castSucc]
+  split_ifs with h
+  · rw [show 2 * m + 3 - (m + 1) - (j : ℕ) = (2 * m + 2 - (m + 1) - (j : ℕ)) + 1 by omega, pow_succ]
+    ring
+  · rw [show 2 * m + 3 - (m + 1) - 1 - ((j : ℕ) - (m + 1 + 1)) =
+      (2 * m + 2 - (m + 1) - 1 - ((j : ℕ) - (m + 1 + 1))) + 1 by omega, pow_succ]
+    ring
+
+theorem crossVec_subScaled (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3))
+    (j : Fin (2 * m + 3)) :
+    crossVec (subScaled m x y i) j = (∏ r, y (i.succAbove r)) *
+      crossVec (KP (2 * m + 2) (x ∘ i.succAbove) (y ∘ i.succAbove)) j := by
+  unfold crossVec
+  have : (subScaled m x y i).submatrix id j.succAbove = Matrix.of fun r l => y (i.succAbove r) *
+      (KP (2 * m + 2) (x ∘ i.succAbove) (y ∘ i.succAbove)).submatrix id j.succAbove r l := by
+    ext r l; rfl
+  rw [this, det_mul_column]; ring
+
+theorem subRowsOdd_entry (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3))
+    (r : Fin (2 * m + 2)) (l : Fin (2 * m + 3)) :
+    subRowsOdd m x y i r ((Fin.last (2 * m + 3)).succAbove l) = subScaled m x y i r l := by
+  rw [← KP_sub_eq_odd]; rfl
+
+/-- Eliminated columns: `P₁ … P_{m+1}, Q₁ … Q_m` (kept: `P₀, Q₀, Q_{m+1}`). -/
+def elimO (m : ℕ) : Fin (2 * m + 1) → Fin (2 * m + 4) :=
+  fun e => if (e : ℕ) ≤ m then ⟨e + 1, by omega⟩ else ⟨e + 2, by omega⟩
+
+macro "fin_idxO" : tactic => `(tactic| first | done | (
+  ext
+  try simp only [Fin.succAbove_zero, Fin.succAbove_last, Fin.val_succ, Fin.val_castSucc,
+    val_succAbove, Fin.val_last, Fin.val_zero, Fin.val_mk, elimO, id,
+    apply_ite Fin.val, Fin.val_mk] at *
+  all_goals ((try split_ifs) <;> (try simp only [Fin.val_mk, Fin.val_zero] at *) <;> omega)))
+
+/-- **Odd row relation (raw Cramer form).** -/
+theorem rowRelOdd (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) :
+    crossVec (KP (2 * m + 3) x y) 0 * cramerCoef (subRowsOdd m x y i) (elimO m) 0 +
+    crossVec (KP (2 * m + 3) x y) ⟨m + 2, by omega⟩ *
+      cramerCoef (subRowsOdd m x y i) (elimO m) ⟨m + 2, by omega⟩ +
+    crossVec (KP (2 * m + 3) x y) (Fin.last _) *
+      cramerCoef (subRowsOdd m x y i) (elimO m) (Fin.last _) = 0 := by
+  refine cramer_three _ _ _ (subRowsOdd_mulVec m x y i) _ _ _ ?_ ?_ ?_ ?_
+  · simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk]; omega
+  · simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk]; omega
+  · simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk]; omega
+  · intro k ha hb hc
+    simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero, Fin.val_mk] at ha hb hc
+    by_cases hk : (k : ℕ) ≤ m + 1
+    · exact ⟨⟨k - 1, by omega⟩, by ext; simp only [elimO]; split_ifs <;> (try simp only [Fin.val_mk]) <;> omega⟩
+    · exact ⟨⟨k - 2, by omega⟩, by ext; simp only [elimO]; split_ifs <;> (try simp only [Fin.val_mk]) <;> omega⟩
+
+/-- Coefficient of `P₀(v)`: `(-1)^m (∏ y) · Q₀(w)`. -/
+theorem cramerO_P0 (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) :
+    cramerCoef (subRowsOdd m x y i) (elimO m) 0 =
+      (-1) ^ (0 : ℕ) * (-1) ^ (m + 2) * crossVec (subScaled m x y i) ⟨m + 2, by omega⟩ := by
+  refine cramerCoef_eq_crossVec _ _ _ _ ⟨m + 2, by omega⟩ 0 (fun r => ?_) (fun r e => ?_)
+  · rw [← subRowsOdd_entry]; congr 1 <;> fin_idxO
+  · rw [← subRowsOdd_entry]; congr 1 <;> fin_idxO
+
+/-- Coefficient of `Q₀(v)`: `(-1)^(m+1) (∏ y) · P₀(w)`. -/
+theorem cramerO_Q0 (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) :
+    cramerCoef (subRowsOdd m x y i) (elimO m) ⟨m + 2, by omega⟩ =
+      (-1) ^ (m + 1) * (-1) ^ (0 : ℕ) * crossVec (subScaled m x y i) 0 := by
+  refine cramerCoef_eq_crossVec _ _ _ _ 0 ⟨m + 1, by omega⟩ (fun r => ?_) (fun r e => ?_)
+  · rw [← subRowsOdd_entry]; congr 1 <;> fin_idxO
+  · rw [← subRowsOdd_entry]; congr 1 <;> fin_idxO
+
+end OddGen
+
+end Clifford.MorleyKernel
+
+namespace Clifford.MorleyKernel
+open Complex ComplexConjugate Matrix
+
+section OddGen2
+variable {R : Type*} [CommRing R]
+
+/-- The even subfamily vector `w = crossVec (KP (2m+2) (x∘i.succAbove) (y∘i.succAbove))`. -/
+abbrev subVecOdd (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) : Fin (2 * m + 3) → R :=
+  crossVec (KP (2 * m + 2) (x ∘ i.succAbove) (y ∘ i.succAbove))
+
+/-- **Odd row relation, general `m`, in coordinates** (`StepOdd (m+1)` indexing).
+`v` = parent `crossVec (KP (2m+3))`, `w` = subfamily vector, `Πy = ∏ᵣ y (i.succAbove r)`,
+`C_L` = Cramer coefficient of the parent column `Q_{m+1}`:
+`(-1)^m Πy (P₀(v)·Q₀(w) − Q₀(v)·P₀(w)) + Q_{m+1}(v)·C_L = 0`. -/
+theorem stepOdd_cleared_gen (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) :
+    (-1) ^ m * (∏ r, y (i.succAbove r)) *
+        (crossVec (KP (2 * m + 3) x y) 0 * subVecOdd m x y i ⟨m + 2, by omega⟩ -
+          crossVec (KP (2 * m + 3) x y) ⟨m + 2, by omega⟩ * subVecOdd m x y i 0) +
+      crossVec (KP (2 * m + 3) x y) (Fin.last _) *
+        cramerCoef (subRowsOdd m x y i) (elimO m) (Fin.last _) = 0 := by
+  have h := rowRelOdd m x y i
+  rw [cramerO_P0, cramerO_Q0, crossVec_subScaled, crossVec_subScaled] at h
+  simp only [pow_succ, pow_zero] at h
+  linear_combination h
+
+end OddGen2
+
+end Clifford.MorleyKernel
+
+#print axioms Clifford.MorleyKernel.KP_sub_eq_odd
+#print axioms Clifford.MorleyKernel.cramerO_P0
+#print axioms Clifford.MorleyKernel.cramerO_Q0
+#print axioms Clifford.MorleyKernel.stepOdd_cleared_gen
+
+namespace Clifford.MorleyKernel
+open Complex ComplexConjugate Matrix
+
+section OddGen3
+variable {R : Type*} [CommRing R]
+
+/-- Shifted columns: parent column `l.succ` on subfamily rows = `(-x) ×` subfamily column `l`,
+for every `l ≠ P_{m+1}`. -/
+theorem subRowsOdd_succ (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3))
+    (r : Fin (2 * m + 2)) (l : Fin (2 * m + 3)) (hl : (l : ℕ) ≠ m + 1) :
+    subRowsOdd m x y i r l.succ =
+      -x (i.succAbove r) * KP (2 * m + 2) (x ∘ i.succAbove) (y ∘ i.succAbove) r l := by
+  have e : (2 * m + 3) / 2 = m + 1 := by omega
+  have e' : (2 * m + 2) / 2 = m + 1 := by omega
+  have hj := l.isLt
+  simp only [subRowsOdd, Matrix.submatrix_apply, KP, Function.comp_apply, e, e', id, Fin.val_succ]
+  split_ifs with h1 h2 h2
+  · rw [show 2 * m + 3 - (m + 1) - ((l : ℕ) + 1) = 2 * m + 2 - (m + 1) - (l : ℕ) by omega, pow_succ]
+    ring
+  · exfalso; omega
+  · exfalso; omega
+  · rw [show (l : ℕ) + 1 - (m + 1 + 1) = ((l : ℕ) - (m + 1 + 1)) + 1 by omega,
+      show 2 * m + 3 - (m + 1) - 1 - (((l : ℕ) - (m + 1 + 1)) + 1) =
+        2 * m + 2 - (m + 1) - 1 - ((l : ℕ) - (m + 1 + 1)) by omega, pow_succ]
+    ring
+
+/-- The subfamily matrix with row `r` scaled by `-x (i.succAbove r)`. -/
+def subScaledX (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) :
+    Matrix (Fin (2 * m + 2)) (Fin (2 * m + 3)) R :=
+  Matrix.of fun r l => -x (i.succAbove r) * KP (2 * m + 2) (x ∘ i.succAbove) (y ∘ i.succAbove) r l
+
+theorem crossVec_subScaledX (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3))
+    (j : Fin (2 * m + 3)) :
+    crossVec (subScaledX m x y i) j = (∏ r, -x (i.succAbove r)) *
+      crossVec (KP (2 * m + 2) (x ∘ i.succAbove) (y ∘ i.succAbove)) j := by
+  unfold crossVec
+  have : (subScaledX m x y i).submatrix id j.succAbove = Matrix.of fun r l => -x (i.succAbove r) *
+      (KP (2 * m + 2) (x ∘ i.succAbove) (y ∘ i.succAbove)).submatrix id j.succAbove r l := by
+    ext r l; rfl
+  rw [this, det_mul_column]; ring
+
+/-- Coefficient of `Q_{m+1}(v)`: `C_L = (-1)^(2m+1) (-1)^(m+1) (∏ -x) · P_{m+1}(w)`. -/
+theorem cramerO_QL (m : ℕ) (x y : Fin (2 * m + 3) → R) (i : Fin (2 * m + 3)) :
+    cramerCoef (subRowsOdd m x y i) (elimO m) (Fin.last _) =
+      (-1) ^ (2 * m + 1) * (-1) ^ (m + 1) *
+        crossVec (subScaledX m x y i) ⟨m + 1, by omega⟩ := by
+  refine cramerCoef_eq_crossVec _ _ _ _ ⟨m + 1, by omega⟩ (Fin.last _) (fun r => ?_) (fun r e => ?_)
+  · have h := subRowsOdd_succ m x y i r (Fin.last _) (by simp only [Fin.val_last]; omega)
+    have e1 : (Fin.last (2 * m + 3)) = (Fin.last (2 * m + 2)).succ := by ext; simp
+    have e2 : (⟨m + 1, by omega⟩ : Fin (2 * m + 3)).succAbove (Fin.last (2 * m + 1)) =
+        Fin.last (2 * m + 2) := by fin_idxO
+    simp only [subScaledX, Matrix.of_apply]; rw [e1, e2]; exact h
+  · have hv := val_succAbove (⟨m + 1, by omega⟩ : Fin (2 * m + 3)) ((Fin.last (2 * m + 1)).succAbove e)
+    have hv2 : (((Fin.last (2 * m + 1)).succAbove e : Fin _) : ℕ) = e := by simp
+    have hne : (((⟨m + 1, by omega⟩ : Fin (2 * m + 3)).succAbove
+        ((Fin.last (2 * m + 1)).succAbove e) : Fin _) : ℕ) ≠ m + 1 := by
+      rw [hv, hv2]; simp only [Fin.val_mk]; split_ifs <;> omega
+    have h := subRowsOdd_succ m x y i r _ hne
+    simp only [subScaledX, Matrix.of_apply]
+    rw [← h]; congr 1
+    ext; simp only [Fin.val_succ, hv, hv2, elimO, Fin.val_mk]
+    split_ifs <;> simp only [Fin.val_mk] at * <;> omega
+
+end OddGen3
+
+/-- Field-level finish of the odd step. -/
+theorem stepOdd_alg {K : Type*} [Field K] (s t P Pb A B L a b l w0 wP wq wL z zb : K)
+    (hs : s * s = 1) (ht : t * t = 1) (hP : P ≠ 0) (hPb : Pb ≠ 0) (h0 : w0 ≠ 0) (hwP : wP ≠ 0)
+    (E1 : s * Pb * (A * wq - B * w0) + L * (t * P * wP) = 0)
+    (E2 : s * P * (a * -wL - b * wP) + l * (t * Pb * w0) = 0)
+    (hz : z * wP = -wL) (hzb : zb * w0 = wq) :
+    a * A * z * zb - a * B * z - A * b * zb + B * b - L * l = 0 := by
+  have h1 : s * P * wP * (a * z - b) = -(l * (t * Pb * w0)) := by
+    linear_combination E2 + s * P * a * hz
+  have h2 : s * Pb * w0 * (A * zb - B) = -(L * (t * P * wP)) := by
+    linear_combination E1 + s * Pb * A * hzb
+  have key : (s * P * wP * (a * z - b)) * (s * Pb * w0 * (A * zb - B)) =
+      (l * (t * Pb * w0)) * (L * (t * P * wP)) := by rw [h1, h2]; ring
+  have H : (P * Pb * wP * w0) * (a * A * z * zb - a * B * z - A * b * zb + B * b - L * l) = 0 := by
+    linear_combination key - (P * Pb * wP * w0 * (a * z - b) * (A * zb - B)) * hs +
+      (l * L * P * Pb * wP * w0) * ht
+  exact (mul_eq_zero.1 H).resolve_left (mul_ne_zero (mul_ne_zero (mul_ne_zero hP hPb) hwP) h0)
+
+/-- **The odd step in coordinates, general `m`** (this is `StepOdd (m+1)` with `oddCircleEq`
+unfolded; parent `KP (2m+3)`, subfamily `KP (2m+2)`). -/
+theorem stepOdd_core (m : ℕ) (c : Fin (2 * m + 3) → ℂ) (hc : ∀ k, c k ≠ 0) (i : Fin (2 * m + 3))
+    (hP : crossVec (KP (2 * m + 2) (c ∘ i.succAbove) (fun k => conj ((c ∘ i.succAbove) k)))
+      ⟨m + 1, by omega⟩ ≠ 0) :
+    let v := crossVec (KP (2 * m + 3) c (fun k => conj (c k)))
+    let z := levelPointN (2 * m + 2)
+      (crossVec (KP (2 * m + 2) (c ∘ i.succAbove) (fun k => conj ((c ∘ i.succAbove) k))))
+    conj (v 0) * v 0 * z * conj z - conj (v 0) * v ⟨m + 2, by omega⟩ * z -
+      v 0 * conj (v ⟨m + 2, by omega⟩) * conj z +
+      v ⟨m + 2, by omega⟩ * conj (v ⟨m + 2, by omega⟩) - v (Fin.last _) * conj (v (Fin.last _)) = 0 := by
+  intro v z
+  have hvd : crossVec (KP (2 * m + 3) c (fun k => conj (c k))) = v := rfl
+  have E := stepOdd_cleared_gen m c (fun k => conj (c k)) i
+  have CL := cramerO_QL m c (fun k => conj (c k)) i
+  rw [crossVec_subScaledX] at CL
+  rw [CL, hvd] at E
+  simp only [subVecOdd] at E
+  have hcomp : ((fun k => conj (c k)) ∘ i.succAbove) = fun k => conj ((c ∘ i.succAbove) k) := rfl
+  rw [hcomp] at E
+  set w := crossVec (KP (2 * m + 2) (c ∘ i.succAbove) (fun k => conj ((c ∘ i.succAbove) k))) with hw
+  have hw0 : w 0 ≠ 0 := crossVec_even_P0_ne_zero m (c ∘ i.succAbove) hP
+  have cP : conj (w ⟨m + 1, by omega⟩) = w 0 := conj_crossVec_even m (c ∘ i.succAbove)
+  have cL : conj (w (Fin.last _)) = -w ⟨m + 2, by omega⟩ := conj_crossVec_even_Q m (c ∘ i.succAbove)
+  have c0 : conj (w 0) = w ⟨m + 1, by omega⟩ := by rw [← cP, Complex.conj_conj]
+  have c2 : conj (w ⟨m + 2, by omega⟩) = -w (Fin.last _) := by
+    rw [← neg_neg (w ⟨m + 2, by omega⟩), ← cL, map_neg, Complex.conj_conj]
+  have e : (⟨(2 * m + 2) / 2, by omega⟩ : Fin (2 * m + 2 + 1)) = ⟨m + 1, by omega⟩ := by
+    ext; exact (by omega : (2 * m + 2) / 2 = m + 1)
+  have hz : z * w ⟨m + 1, by omega⟩ = -w (Fin.last _) := by
+    show levelPointN (2 * m + 2) w * _ = _
+    rw [levelPointN, e, div_mul_cancel₀ _ hP]
+  have hzb : conj z * w 0 = w ⟨m + 2, by omega⟩ := by
+    have : conj z = w ⟨m + 2, by omega⟩ / w 0 := conj_levelPointN_even m (c ∘ i.succAbove)
+    rw [this, div_mul_cancel₀ _ hw0]
+  set Pb := ∏ r, conj (c (i.succAbove r)) with hPb
+  set P := ∏ r, -c (i.succAbove r) with hPdef
+  have h1 : (-1 : ℂ) ^ (2 * m + 2) = 1 := Even.neg_one_pow ⟨m + 1, by ring⟩
+  have hPc : conj P = Pb := by
+    rw [hPdef, hPb, map_prod]; simp only [map_neg]
+    rw [Finset.prod_neg, Finset.card_univ, Fintype.card_fin, h1, one_mul]
+  have hPbc : conj Pb = P := by rw [← hPc, Complex.conj_conj]
+  have hPne : P ≠ 0 := Finset.prod_ne_zero_iff.2 fun r _ => neg_ne_zero.2 (hc _)
+  have hPbne : Pb ≠ 0 := Finset.prod_ne_zero_iff.2 fun r _ => (map_ne_zero _).2 (hc _)
+  have Ec := congrArg conj E
+  simp only [map_add, map_mul, map_sub, map_pow, map_neg, map_one, map_zero, hPc, hPbc, c0, cP,
+    cL, c2] at Ec
+  set s : ℂ := (-1) ^ m
+  set t : ℂ := (-1) ^ (2 * m + 1) * (-1) ^ (m + 1)
+  have hs : s * s = 1 := by rw [← pow_add]; exact Even.neg_one_pow ⟨m, rfl⟩
+  have ht : t * t = 1 := by
+    simp only [t, ← pow_add]
+    exact Even.neg_one_pow ⟨_, rfl⟩
+  refine stepOdd_alg s t P Pb (v 0) (v ⟨m + 2, by omega⟩) (v (Fin.last _))
+    (conj (v 0)) (conj (v ⟨m + 2, by omega⟩)) (conj (v (Fin.last _)))
+    (w 0) (w ⟨m + 1, by omega⟩) (w ⟨m + 2, by omega⟩) (w (Fin.last _)) z (conj z)
+    hs ht hPne hPbne hw0 hP ?_ ?_ hz hzb
+  · linear_combination E
+  · linear_combination Ec
+
+/-- **`StepOdd (m+1)` for every `m`** (i.e. `StepOdd n` for all `n ≥ 1`). -/
+theorem stepOdd_gen (m : ℕ) : StepOdd (m + 1) := by
+  intro c hc i hP
+  exact stepOdd_core m c hc i hP
+
+/-- **Acceptance test.** -/
+theorem stepOdd_three : StepOdd 3 := stepOdd_gen 2
+
+end Clifford.MorleyKernel
+
+#print axioms Clifford.MorleyKernel.cramerO_QL
+#print axioms Clifford.MorleyKernel.stepOdd_core
+#print axioms Clifford.MorleyKernel.stepOdd_gen
+#print axioms Clifford.MorleyKernel.stepOdd_three

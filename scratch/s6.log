@@ -1,0 +1,23 @@
+8139 [2713/75 + 2713*I/225, -8139/611 + 8139*I/611, 8139*I/3340, -2713/2985 - 2713*I/995, -2713/1664 - 2713*I/2496, 2713/562 + 2713*I/1124]
+Traceback (most recent call last):
+  File "/home/jackagent/cliffordgen/scratch/search.py", line 18, in <module>
+    H=max(h(x) for x in c2)
+  File "/home/jackagent/cliffordgen/scratch/search.py", line 18, in <genexpr>
+    H=max(h(x) for x in c2)
+          ~^^^
+  File "/home/jackagent/cliffordgen/scratch/search.py", line 6, in h
+    z=sp.nsimplify(z); r,i=sp.re(z),sp.im(z); return max(abs(sp.fraction(r)[0]),abs(sp.fraction(r)[1]),abs(sp.fraction(i)[0]),abs(sp.fraction(i)[1]))
+                                                     ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jackagent/.local/lib/python3.14/site-packages/sympy/core/numbers.py", line 1982, in __gt__
+    return Rational.__gt__(self, other)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/jackagent/.local/lib/python3.14/site-packages/sympy/core/numbers.py", line 1671, in __gt__
+    return Expr.__gt__(*rv)
+           ~~~~~~~~~~~^^^^^
+  File "/home/jackagent/.local/lib/python3.14/site-packages/sympy/core/decorators.py", line 248, in _func
+    return func(self, other)
+  File "/home/jackagent/.local/lib/python3.14/site-packages/sympy/core/expr.py", line 395, in __gt__
+    return StrictGreaterThan(self, other)
+  File "/home/jackagent/.local/lib/python3.14/site-packages/sympy/core/relational.py", line 850, in __new__
+    raise TypeError("Invalid NaN comparison")
+TypeError: Invalid NaN comparison

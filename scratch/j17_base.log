@@ -1,0 +1,827 @@
+scratch/ChainOddOne.lean:1024:0: warning: automatically included section variable(s) unused in theorem `Clifford.MorleyKernel.colBorder_transpose`:
+  [CommRing R]
+consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
+  omit [CommRing R] in theorem ...
+
+Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
+scratch/ChainOddOne.lean:1100:67: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1100:54: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1100:67: warning: Unused tactic linter: `(congr 3 <;> omega)` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1120:35: warning: This simp argument is unused:
+  Fin.val_last
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_zero, Fin.val_mk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1120:49: warning: This simp argument is unused:
+  Fin.val_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_mk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1120:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1121:49: warning: This simp argument is unused:
+  Fin.val_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_mk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1121:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1122:49: warning: This simp argument is unused:
+  Fin.val_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_mk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1122:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1124:49: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last] at ha hb hc
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1126:85: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1127:89: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1126:102: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1126:65: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1126:102: warning: Unused tactic linter: `omega` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1135:35: warning: This simp argument is unused:
+  Fin.val_last
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_zero, Fin.val_mk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1135:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1136:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1137:49: warning: This simp argument is unused:
+  Fin.val_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_mk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1137:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1139:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero] at ha hb hc
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1141:89: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1142:89: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1202:80: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [val_succAbove, Fin.val_last]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1202:123: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1202:142: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1204:101: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1202:123: warning: Unused tactic linter: `(simp_all; done)` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1202:142: warning: Unused tactic linter: `(simp_all; omega)` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1204:93: warning: Unused tactic linter: `done` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1204:101: warning: Unused tactic linter: `(simp_all; omega)` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1211:111: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1211:130: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1213:101: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1211:111: warning: Unused tactic linter: `(simp_all; done)` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1211:130: warning: Unused tactic linter: `(simp_all; omega)` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1213:93: warning: Unused tactic linter: `done` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1213:101: warning: Unused tactic linter: `(simp_all; omega)` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1216:28: warning: Variable name `hm` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hm
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+scratch/ChainOddOne.lean:1222:115: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1222:107: warning: Unused tactic linter: `done` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1222:115: warning: Unused tactic linter: `(simp_all; omega)` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1231:115: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1231:107: warning: Unused tactic linter: `done` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1231:115: warning: Unused tactic linter: `(simp_all; omega)` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1249:32: warning: This simp argument is unused:
+  neg_one_sq
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [pow_succ, pow_mul, one_pow] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1249:44: warning: This simp argument is unused:
+  one_pow
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [pow_succ, pow_mul, neg_one_sq] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1261:42: warning: This simp argument is unused:
+  neg_one_sq
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [pow_succ, pow_zero, pow_mul, one_pow] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1261:54: warning: This simp argument is unused:
+  one_pow
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [pow_succ, pow_zero, pow_mul, neg_one_sq] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1275:21: warning: This simp argument is unused:
+  crossVec_KP5_Q0
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [subVec, crossVec_KP5_Q2, Function.comp_apply] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1275:38: warning: This simp argument is unused:
+  crossVec_KP5_Q2
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [subVec, crossVec_KP5_Q0, Function.comp_apply] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1275:55: warning: This simp argument is unused:
+  Function.comp_apply
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [subVec, crossVec_KP5_Q0, crossVec_KP5_Q2] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1471:13: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only at hl
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1473:58: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1473:80: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1510:56: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1512:29: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [blockSignOdd]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1525:58: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_succ, val_succAbove, Fin.val_last]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1527:58: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_succ, val_succAbove, Fin.val_last, elim2]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1528:29: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only at *
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1614:27: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_zero, Fin.val_last, pow_zero, one_mul]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1603:61: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1605:57: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1610:57: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1612:57: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1603:61: warning: Unused tactic linter: `fin_idx` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1624:15: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_last, pow_succ, pow_mul, neg_one_sq, one_pow]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1624:60: warning: This simp argument is unused:
+  neg_one_sq
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_mk, Fin.val_last, pow_succ, pow_mul, one_pow]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1624:72: warning: This simp argument is unused:
+  one_pow
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_mk, Fin.val_last, pow_succ, pow_mul, neg_one_sq]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1625:70: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1626:70: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1632:15: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_last, pow_succ, pow_mul, neg_one_sq, one_pow, one_mul]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1632:60: warning: This simp argument is unused:
+  neg_one_sq
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_mk, Fin.val_last, pow_succ, pow_mul, one_pow, one_mul]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1632:72: warning: This simp argument is unused:
+  one_pow
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_mk, Fin.val_last, pow_succ, pow_mul, neg_one_sq, one_mul]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1632:81: warning: This simp argument is unused:
+  one_mul
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_mk, Fin.val_last, pow_succ, pow_mul, neg_one_sq, one_pow]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1633:70: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1634:70: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1648:65: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero] at ha hb hc
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1650:91: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1651:91: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'Clifford.MorleyKernel.stepOdd_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+scratch/ChainOddOne.lean:1850:35: warning: `Fin.coe_castSucc` has been deprecated: Use `Fin.val_castSucc` instead
+scratch/ChainOddOne.lean:1892:35: warning: This simp argument is unused:
+  Fin.val_last
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_zero, Fin.val_mk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1892:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1893:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1894:49: warning: This simp argument is unused:
+  Fin.val_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_mk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1894:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1896:63: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [ne_eq, Fin.ext_iff, Fin.val_last, Fin.val_zero] at ha hb hc
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1898:89: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1899:89: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:1906:41: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+scratch/ChainOddOne.lean:1907:37: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1906:41: warning: Unused tactic linter: `fin_idxO` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+scratch/ChainOddOne.lean:1914:37: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+scratch/ChainOddOne.lean:1915:37: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+'Clifford.MorleyKernel.KP_sub_eq_odd' depends on axioms: [propext, Quot.sound]
+'Clifford.MorleyKernel.cramerO_P0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.cramerO_Q0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.stepOdd_cleared_gen' depends on axioms: [propext, Classical.choice, Quot.sound]
+scratch/ChainOddOne.lean:2011:31: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2015:50: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Fin.val_succ, hv, hv2, elimO]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2016:29: warning: This simp argument is unused:
+  Fin.val_mk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only at *
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2084:4: warning: This simp argument is unused:
+  cL
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [map_add, map_mul, map_sub, map_pow, map_neg, map_one, map_zero, hPc, hPbc, c0, cP, c2] at Ec
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'Clifford.MorleyKernel.cramerO_QL' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.stepOdd_core' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.stepOdd_gen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.stepOdd_three' depends on axioms: [propext, Classical.choice, Quot.sound]
+scratch/ChainOddOne.lean:2155:13: warning: `Set.mem_setOf_eq` has been deprecated: Use `Set.mem_ofPred_eq` instead
+'Clifford.MorleyKernel.kernelCircle_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.kernelCircle_eq_dist' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.kernelCircle_isGCircleS' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.hodd_levelPoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.crossVec_KP4_P2_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.Ept_four' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.h4_pt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.heven_levelPoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+scratch/ChainOddOne.lean:2302:34: warning: This simp argument is unused:
+  Fin.zero_eta
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Transversal, c5, Fin.mk_one, Fin.reduceFinMk, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2302:48: warning: This simp argument is unused:
+  Fin.mk_one
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Transversal, c5, Fin.zero_eta, Fin.reduceFinMk, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2302:60: warning: This simp argument is unused:
+  Fin.reduceFinMk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Transversal, c5, Fin.zero_eta, Fin.mk_one, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2302:77: warning: This simp argument is unused:
+  Fin.isValue
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Transversal, c5, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2305:50: warning: This simp argument is unused:
+  Fin.zero_eta
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [GenTriple, triP, cycP, det3, c5, Fin.mk_one, Fin.reduceFinMk, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2305:64: warning: This simp argument is unused:
+  Fin.mk_one
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [GenTriple, triP, cycP, det3, c5, Fin.zero_eta, Fin.reduceFinMk, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2305:76: warning: This simp argument is unused:
+  Fin.reduceFinMk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [GenTriple, triP, cycP, det3, c5, Fin.zero_eta, Fin.mk_one, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2306:8: warning: This simp argument is unused:
+  Fin.isValue
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [GenTriple, triP, cycP, det3, c5, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'Clifford.MorleyKernel.j13_mk_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.j13_mk_sub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.j13_mk_neg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.j13_mk_conj' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.j13_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.j13_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.j13_mk_eq_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.j13_ofReal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.j13_mk_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.c5_genPosN' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.KP5_c5_sub_mulVec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.c5_P0_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.genpos_p0_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.z5_eq_div' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.z5_0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.z5_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.z5_2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.z5_3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.z5_4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.d5_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.d5_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.p0_levelpts_collinear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.p0_levelpts_collinear'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.p0_levelpts_gcircleS' depends on axioms: [propext, Classical.choice, Quot.sound]
+Clifford.MorleyKernel.genpos_p0_zero : Clifford.GenPosN Clifford.MorleyKernel.c5 ∧
+  Clifford.MorleyKernel.crossVec
+      (Clifford.MorleyKernel.KP 5 Clifford.MorleyKernel.c5 fun j => (starRingEnd ℂ) (Clifford.MorleyKernel.c5 j)) 0 =
+    0
+Clifford.MorleyKernel.p0_levelpts_collinear : ∀ (i : Fin 5),
+  Clifford.MorleyKernel.z5 i = Clifford.MorleyKernel.z5 0 + ↑(Clifford.MorleyKernel.t5 i) * Clifford.MorleyKernel.d5
+Clifford.MorleyKernel.p0_levelpts_collinear' : ∀ (i : Fin 5),
+  Clifford.MorleyKernel.levelPointN 4
+      (Clifford.MorleyKernel.crossVec
+        (Clifford.MorleyKernel.KP 4 (Clifford.MorleyKernel.c5 ∘ i.succAbove) fun r =>
+          (starRingEnd ℂ) ((Clifford.MorleyKernel.c5 ∘ i.succAbove) r))) =
+    Clifford.MorleyKernel.levelPointN 4
+        (Clifford.MorleyKernel.crossVec
+          (Clifford.MorleyKernel.KP 4 (Clifford.MorleyKernel.c5 ∘ Fin.succAbove 0) fun r =>
+            (starRingEnd ℂ) ((Clifford.MorleyKernel.c5 ∘ Fin.succAbove 0) r))) +
+      ↑(Clifford.MorleyKernel.t5 i) * Clifford.MorleyKernel.d5
+Clifford.MorleyKernel.p0_levelpts_gcircleS : ∃ Y,
+  Clifford.IsGCircleS Y ∧ ∀ (i : Fin 5), ↑(Clifford.MorleyKernel.z5 i) ∈ Y
+scratch/ChainOddOne.lean:2515:34: warning: This simp argument is unused:
+  Fin.zero_eta
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Transversal, c6, Fin.mk_one, Fin.reduceFinMk, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2515:48: warning: This simp argument is unused:
+  Fin.mk_one
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Transversal, c6, Fin.zero_eta, Fin.reduceFinMk, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2515:60: warning: This simp argument is unused:
+  Fin.reduceFinMk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Transversal, c6, Fin.zero_eta, Fin.mk_one, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2515:77: warning: This simp argument is unused:
+  Fin.isValue
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Transversal, c6, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2518:50: warning: This simp argument is unused:
+  Fin.zero_eta
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [GenTriple, triP, cycP, det3, c6, Fin.mk_one, Fin.reduceFinMk, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2518:64: warning: This simp argument is unused:
+  Fin.mk_one
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [GenTriple, triP, cycP, det3, c6, Fin.zero_eta, Fin.reduceFinMk, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2518:76: warning: This simp argument is unused:
+  Fin.reduceFinMk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [GenTriple, triP, cycP, det3, c6, Fin.zero_eta, Fin.mk_one, Fin.isValue]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2519:8: warning: This simp argument is unused:
+  Fin.isValue
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [GenTriple, triP, cycP, det3, c6, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'Clifford.MorleyKernel.c6_genPosN' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.KP6_c6_sub_mulVec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.c6_P3_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.genpos_mid_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+Clifford.MorleyKernel.genpos_mid_zero : Clifford.GenPosN Clifford.MorleyKernel.c6 ∧
+  Clifford.MorleyKernel.crossVec
+      (Clifford.MorleyKernel.KP 6 Clifford.MorleyKernel.c6 fun j => (starRingEnd ℂ) (Clifford.MorleyKernel.c6 j))
+      ⟨3, ⋯⟩ =
+    0
+'Clifford.MorleyKernel.EptInf_eq_infty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.EptInf_eq_coe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.EptInf_c6' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.h4_pt_inf' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.hc_of_genPos' depends on axioms: [propext, Classical.choice, Quot.sound]
+Clifford.MorleyKernel.EptInf : (n : ℕ) → (Fin n → ℂ) → OnePoint ℂ
+Clifford.MorleyKernel.EptInf_eq_coe : ∀ (n : ℕ) (c : Fin n → ℂ),
+  Clifford.MorleyKernel.crossVec (Clifford.MorleyKernel.KP n c fun j => (starRingEnd ℂ) (c j)) ⟨n / 2, ⋯⟩ ≠ 0 →
+    Clifford.MorleyKernel.EptInf n c = Clifford.MorleyKernel.Ept n c
+Clifford.MorleyKernel.h4_pt_inf : ∀ (c : Fin 4 → ℂ),
+  Clifford.GenPosN c → Clifford.ChainS 4 c {Clifford.MorleyKernel.EptInf 4 c}
+@Clifford.MorleyKernel.hc_of_genPos : ∀ {n : ℕ}, 2 ≤ n → ∀ (c : Fin n → ℂ), Clifford.GenPosN c → ∀ (j : Fin n), c j ≠ 0
+scratch/ChainOddOne.lean:2645:69: warning: Variable name `hd` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hd
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+scratch/ChainOddOne.lean:2677:42: warning: This simp argument is unused:
+  Fin.zero_eta
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [dX, Fin.mk_one, Fin.reduceFinMk, Fin.isValue, ne_eq, j13_mk_eq_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2677:56: warning: This simp argument is unused:
+  Fin.mk_one
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [dX, Fin.zero_eta, Fin.reduceFinMk, Fin.isValue, ne_eq, j13_mk_eq_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2677:68: warning: This simp argument is unused:
+  Fin.reduceFinMk
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [dX, Fin.zero_eta, Fin.mk_one, Fin.isValue, ne_eq, j13_mk_eq_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scratch/ChainOddOne.lean:2677:85: warning: This simp argument is unused:
+  Fin.isValue
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [dX, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, ne_eq, j13_mk_eq_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'Clifford.MorleyKernel.oddCircleEq_of_P0_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.norm_Q0_eq_QL_sub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.kernel_eq_zero_of_P0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.child_levelPt_kernel_line' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.child_levelPt_kernel_line_five' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.dX_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.dX_P0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.levelPointN_four_div' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.dX_z0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.dX_z1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.dX_z2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.dX_mD4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.dX_z4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.dX_cD' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.p0_children_gcircleS_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.levelPt_child_five' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.hodd_five' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Clifford.MorleyKernel.p0_children_gcircleS_genPos' depends on axioms: [propext, Classical.choice, Quot.sound]
+Clifford.MorleyKernel.kernel_eq_zero_of_P0 : ∀ (k : ℕ) (d : Fin (2 * k + 5) → ℂ),
+  Clifford.MorleyKernel.crossVec (Clifford.MorleyKernel.KP (2 * k + 5) d fun j => (starRingEnd ℂ) (d j)) 0 = 0 →
+    ∀ (z : ℂ),
+      Clifford.MorleyKernel.oddCircleEq (k + 2)
+          (Clifford.MorleyKernel.crossVec (Clifford.MorleyKernel.KP (2 * k + 5) d fun j => (starRingEnd ℂ) (d j))) z =
+        0
+Clifford.MorleyKernel.child_levelPt_kernel_line : ∀ (k : ℕ) (d : Fin (2 * k + 5) → ℂ),
+  (∀ (j : Fin (2 * k + 5)), d j ≠ 0) →
+    Clifford.MorleyKernel.crossVec (Clifford.MorleyKernel.KP (2 * k + 5) d fun j => (starRingEnd ℂ) (d j)) 0 = 0 →
+      ∀ (i : Fin (2 * k + 5)),
+        Clifford.MorleyKernel.oddCircleEq (k + 2)
+            (Clifford.MorleyKernel.crossVec (Clifford.MorleyKernel.KP (2 * k + 5) d fun j => (starRingEnd ℂ) (d j)))
+            (Clifford.MorleyKernel.levelPointN (2 * k + 4)
+              (Clifford.MorleyKernel.crossVec
+                (Clifford.MorleyKernel.KP (2 * k + 4) (d ∘ i.succAbove) fun r =>
+                  (starRingEnd ℂ) ((d ∘ i.succAbove) r)))) =
+          0
+Clifford.MorleyKernel.child_levelPt_kernel_line_five : ∀ (d : Fin 5 → ℂ),
+  (∀ (j : Fin 5), d j ≠ 0) →
+    Clifford.MorleyKernel.crossVec (Clifford.MorleyKernel.KP 5 d fun j => (starRingEnd ℂ) (d j)) 0 = 0 →
+      ∀ (i : Fin 5),
+        Clifford.MorleyKernel.oddCircleEq 2
+            (Clifford.MorleyKernel.crossVec (Clifford.MorleyKernel.KP 5 d fun j => (starRingEnd ℂ) (d j)))
+            (Clifford.MorleyKernel.levelPointN 4
+              (Clifford.MorleyKernel.crossVec
+                (Clifford.MorleyKernel.KP 4 (d ∘ i.succAbove) fun r => (starRingEnd ℂ) ((d ∘ i.succAbove) r)))) =
+          0
+Clifford.MorleyKernel.p0_children_gcircleS_false : ¬∀ (d : Fin (2 * 0 + 5) → ℂ),
+    (∀ (j : Fin (2 * 0 + 5)), d j ≠ 0) →
+      Clifford.MorleyKernel.crossVec (Clifford.MorleyKernel.KP (2 * 0 + 5) d fun j => (starRingEnd ℂ) (d j)) 0 = 0 →
+        ∃ Y,
+          Clifford.IsGCircleS Y ∧
+            ∀ (i : Fin (2 * 0 + 5)),
+              ↑(Clifford.MorleyKernel.levelPointN (2 * 0 + 4)
+                    (Clifford.MorleyKernel.crossVec
+                      (Clifford.MorleyKernel.KP (2 * 0 + 4) (d ∘ i.succAbove) fun r =>
+                        (starRingEnd ℂ) ((d ∘ i.succAbove) r)))) ∈
+                Y
+Clifford.MorleyKernel.hodd_five : ∀ (d : Fin 5 → ℂ),
+  Clifford.GenPosN d →
+    ∃ Y,
+      Clifford.IsGCircleS Y ∧
+        ∀ (i : Fin 5),
+          ↑(Clifford.MorleyKernel.levelPointN 4
+                (Clifford.MorleyKernel.crossVec
+                  (Clifford.MorleyKernel.KP 4 (d ∘ i.succAbove) fun r => (starRingEnd ℂ) ((d ∘ i.succAbove) r)))) ∈
+            Y
+Clifford.MorleyKernel.p0_children_gcircleS_genPos : ∀ (d : Fin (2 * 0 + 5) → ℂ),
+  Clifford.GenPosN d →
+    Clifford.MorleyKernel.crossVec (Clifford.MorleyKernel.KP (2 * 0 + 5) d fun j => (starRingEnd ℂ) (d j)) 0 = 0 →
+      ∃ Y,
+        Clifford.IsGCircleS Y ∧
+          ∀ (i : Fin (2 * 0 + 5)),
+            ↑(Clifford.MorleyKernel.levelPointN (2 * 0 + 4)
+                  (Clifford.MorleyKernel.crossVec
+                    (Clifford.MorleyKernel.KP (2 * 0 + 4) (d ∘ i.succAbove) fun r =>
+                      (starRingEnd ℂ) ((d ∘ i.succAbove) r)))) ∈
+              Y

@@ -1,0 +1,16 @@
+import J21Base
+open Clifford.MorleyKernel
+#check @Finset.sum_range_add
+#check @Finset.sum_range_succ
+#check @Finset.sum_range_succ'
+#check @Fin.sum_univ_eq_sum_range
+#check @Fin.sign_cycleRange
+#check @Fin.cycleRange_of_lt
+#check @Fin.cycleRange_of_gt
+#check @Fin.cycleRange_of_eq
+#check @Matrix.det_permute'
+#check @Matrix.det_updateCol_add
+#check @Matrix.det_updateCol_smul
+#check @Clifford.MorleyKernel.levelPointN
+#check @Clifford.IsGCircleS
+#check @Clifford.lineS
