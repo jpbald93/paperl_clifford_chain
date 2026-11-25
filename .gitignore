@@ -1,0 +1,8 @@
+.lake/
+work/
+*.olean
+*.ilean
+*.trace
+__pycache__/
+opencode.json
+tmp/
