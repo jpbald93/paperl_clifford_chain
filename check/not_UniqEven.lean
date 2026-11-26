@@ -1,4 +1,5 @@
 import Clifford
+set_option maxHeartbeats 2000000
 open Clifford Complex ComplexConjugate OnePoint
 namespace ReviewCheck
 
