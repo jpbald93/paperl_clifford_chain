@@ -6,8 +6,10 @@ level `n` exists: for odd `n` a generalized circle (lines included), for even `n
 `OnePoint ℂ` (∞ included). The even side includes the corner where the parent cross vector vanishes
 (`EvenCornerQL`).
 
-The audited tree is commit `d15464f`; every `File:line` anchor in the paper resolves there. A later
-commit on `main` adds `README.md`, `check/` (two statement-level check files) and nothing else.
+The audited tree is the tip of `main` (the commit named in §4.1 of the paper); every `File:line` anchor
+in the paper resolves there. The additions on top of the original `d15464f` tree are `README.md`,
+`check/` (two statement-level check files), the all-`n` declaration `cliffordChainS_all` (gate 36 → 37),
+and the removal of eight unused hypotheses from auxiliary lemmas (v1.2).
 
 ## Layout
 
@@ -18,7 +20,7 @@ commit on `main` adds `README.md`, `check/` (two statement-level check files) an
 | `Clifford/Counter6.lean`, `Classify.lean` | the six-centre failure and its classification |
 | `Clifford/MorleyKernel.lean` | the all-`n` induction, the corner and the headline theorem `cliffordChainS_inf` |
 | `Clifford/BridgeL10.lean` | layer-10 definition bridges |
-| `gate.sh` | 36 required declarations, standard axioms only, forbidden-token check |
+| `gate.sh` | 37 required declarations, standard axioms only, forbidden-token check |
 | `tests/tamper.sh` | eight-test tamper suite |
 | `check/allN.lean`, `check/not_UniqEven.lean` | all-`n` composition of the two headline theorems; counterexample to uniqueness of the even-level point |
 | `layer10/`, `layer11/` | layer reports bundled at the pin |
@@ -31,7 +33,7 @@ Toolchain `leanprover/lean4:v4.33.1`; Mathlib pin `0df444a360eaa60ab8c11dca51a86
 ```bash
 lake exe cache get      # or build Mathlib once
 lake build
-./gate.sh               # gate verdict + #print axioms for all 36 declarations
+./gate.sh               # gate verdict + #print axioms for all 37 declarations
 bash tests/tamper.sh    # eight tests; every mutant must be rejected
 lake env lean check/allN.lean
 lake env lean check/not_UniqEven.lean

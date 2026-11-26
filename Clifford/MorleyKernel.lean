@@ -1213,7 +1213,7 @@ theorem cramer1_Qm (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : F
     simp only [val_succAbove, Fin.val_last, elim1]; split_ifs <;> first | omega | (simp_all; done) | (simp_all; omega)
 
 /-- Relation 2, coefficient of `P₀ (parent)` = `(-1)^(2m+1) · Q_m(w)` (`m = 2`: `-A57`). -/
-theorem cramer2_P0 (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+theorem cramer2_P0 (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
     cramerCoef (subRows m x y i) (elim2 m) 0 =
       (-1) ^ (0 : ℕ) * (-1) ^ (2 * m + 1) * subVec m x y i (Fin.last _) := by
   refine cramerCoef_eq_crossVec _ _ _ _ (Fin.last _) 0 (fun r => ?_) (fun r e => ?_)
@@ -1222,7 +1222,7 @@ theorem cramer2_P0 (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : F
     simp only [val_succAbove, Fin.val_last, Fin.val_zero, elim2]; split_ifs <;> first | omega | (simp_all; done) | (simp_all; omega)
 
 /-- Relation 2, coefficient of `Q_m (parent)` = `(-1)^(2m) · P₀(w)` (`m = 2`: `k3`). -/
-theorem cramer2_Qm (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+theorem cramer2_Qm (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
     cramerCoef (subRows m x y i) (elim2 m) (Fin.last _) =
       (-1) ^ (2 * m) * (-1) ^ (0 : ℕ) * subVec m x y i 0 := by
   refine cramerCoef_eq_crossVec _ _ _ _ 0 (Fin.last _) (fun r => ?_) (fun r e => ?_)
@@ -1251,13 +1251,13 @@ theorem rowRel1_gen (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : 
 
 /-- **Row relation 2, general `m`, in coordinates.**
 `−P₀(v)·Q_m(w) + v_{m+1}·C₂ + Q_m(v)·P₀(w) = 0`. (`m = 2`: `rowRel2`, `C₂ = k2`.) -/
-theorem rowRel2_gen (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
+theorem rowRel2_gen (m : ℕ) (x y : Fin (2 * m + 2) → R) (i : Fin (2 * m + 2)) :
     -(crossVec (KP (2 * m + 2) x y) 0 * subVec m x y i (Fin.last _)) +
       crossVec (KP (2 * m + 2) x y) ⟨m + 1, by omega⟩ *
         cramerCoef (subRows m x y i) (elim2 m) ⟨m + 1, by omega⟩ +
       crossVec (KP (2 * m + 2) x y) (Fin.last _) * subVec m x y i 0 = 0 := by
   have h := rowRelGen2 m x y i
-  rw [cramer2_P0 m hm, cramer2_Qm m hm] at h
+  rw [cramer2_P0 m, cramer2_Qm m] at h
   simp only [pow_succ, pow_zero, pow_mul, neg_one_sq, one_pow] at h
   linear_combination h
 
@@ -1302,7 +1302,7 @@ theorem rowRel2_m2 (x y : Fin 6 → R) (i : Fin 6) :
       crossVec (KP 6 x y) 6 * k3 (x (i.succAbove 0)) (x (i.succAbove 1)) (x (i.succAbove 2))
         (x (i.succAbove 3)) (x (i.succAbove 4)) (y (i.succAbove 0)) (y (i.succAbove 1))
         (y (i.succAbove 2)) (y (i.succAbove 3)) (y (i.succAbove 4)) = 0 := by
-  have h := rowRel2_gen 2 (by norm_num) x y i
+  have h := rowRel2_gen 2 x y i
   have e5 : (Fin.last (2 * 2 + 1) : Fin 6) = 5 := rfl
   simp only [subVec] at h
   rw [e5, crossVec_KP5_Q2, crossVec_KP5_P0] at h
@@ -1343,7 +1343,7 @@ theorem stepEven_cleared_gen (m : ℕ) (hm : 1 ≤ m) (x y : Fin (2 * m + 2) →
         crossVec (KP (2 * m + 2) x y) ⟨m + 2, by omega⟩ * crossVec (KP (2 * m + 2) x y) (Fin.last _) *
           subVec m x y i 0) = 0 := by
   linear_combination (-crossVec (KP (2 * m + 2) x y) 0) * rowRel1_gen m hm x y i -
-    (-1) ^ m * crossVec (KP (2 * m + 2) x y) ⟨m + 2, by omega⟩ * rowRel2_gen m hm x y i
+    (-1) ^ m * crossVec (KP (2 * m + 2) x y) ⟨m + 2, by omega⟩ * rowRel2_gen m x y i
 
 end Cleared
 
@@ -2631,7 +2631,7 @@ theorem kernel_eq_zero_of_P0 (k : ℕ) (d : Fin (2 * k + 5) → ℂ)
   rw [oddCircleEq_of_P0_zero (k + 2) _ hP0]
   exact H hP0
 
-theorem child_levelPt_kernel_line (k : ℕ) (d : Fin (2 * k + 5) → ℂ) (hd : ∀ j, d j ≠ 0)
+theorem child_levelPt_kernel_line (k : ℕ) (d : Fin (2 * k + 5) → ℂ)
     (hP0 : crossVec (KP (2 * k + 5) d (fun j => conj (d j))) 0 = 0) :
     ∀ i : Fin (2 * k + 5),
       oddCircleEq (k + 2) (crossVec (KP (2 * k + 5) d (fun j => conj (d j))))
@@ -2640,13 +2640,13 @@ theorem child_levelPt_kernel_line (k : ℕ) (d : Fin (2 * k + 5) → ℂ) (hd : 
   fun _ => kernel_eq_zero_of_P0 k d hP0 _
 
 /-- The `k = 0` instance (five arbitrary centres). -/
-theorem child_levelPt_kernel_line_five (d : Fin 5 → ℂ) (hd : ∀ j, d j ≠ 0)
+theorem child_levelPt_kernel_line_five (d : Fin 5 → ℂ)
     (hP0 : crossVec (KP 5 d (fun j => conj (d j))) 0 = 0) :
     ∀ i : Fin 5,
       oddCircleEq 2 (crossVec (KP 5 d (fun j => conj (d j))))
         (levelPointN 4 (crossVec (KP 4 (d ∘ i.succAbove)
           (fun r => conj ((d ∘ i.succAbove) r))))) = 0 :=
-  child_levelPt_kernel_line 0 d hd hP0
+  child_levelPt_kernel_line 0 d hP0
 
 
 /-! ### Target B as stated is false: a counterexample with `P₀ = 0` and nonzero centres
@@ -2781,8 +2781,7 @@ theorem hodd_five (d : Fin 5 → ℂ) (h : GenPosN d) :
 
 /-- **Target B, corrected (`k = 0`)**: with `GenPosN` in place of `∀ j, d j ≠ 0` the exact
 `hodd` shape holds (the `P₀ = 0` hypothesis is then not needed). -/
-theorem p0_children_gcircleS_genPos (d : Fin (2 * 0 + 5) → ℂ) (h : GenPosN d)
-    (_hP0 : crossVec (KP (2 * 0 + 5) d (fun j => conj (d j))) 0 = 0) :
+theorem p0_children_gcircleS_genPos (d : Fin (2 * 0 + 5) → ℂ) (h : GenPosN d) :
     ∃ Y : Set (OnePoint ℂ), Clifford.IsGCircleS Y ∧
       ∀ i : Fin (2 * 0 + 5), (↑(levelPointN (2 * 0 + 4) (crossVec (KP (2 * 0 + 4) (d ∘ i.succAbove)
         (fun r => conj ((d ∘ i.succAbove) r))))) : OnePoint ℂ) ∈ Y :=
@@ -4410,7 +4409,7 @@ theorem kpe_odd_eq_mul_y (k : ℕ) (x y : R) (j : ℕ) (hj : j ≤ 2 * k + 4) :
   · rw [show 2 * k + 5 - (k + 2) - 1 - (j - (k + 2 + 1)) =
       (2 * k + 4 - (k + 2) - 1 - (j - (k + 2 + 1))) + 1 by omega, pow_succ]; ring
 
-theorem kpe_odd_succ_eq_mul_x (k : ℕ) (x y : R) (j : ℕ) (hj : j ≤ 2 * k + 4) (hm : j ≠ k + 2) :
+theorem kpe_odd_succ_eq_mul_x (k : ℕ) (x y : R) (j : ℕ) (hm : j ≠ k + 2) :
     kpe (2 * k + 5) x y (j + 1) = -x * kpe (2 * k + 4) x y j := by
   have h5 : (2 * k + 5) / 2 = k + 2 := by omega
   have h4 : (2 * k + 4) / 2 = k + 2 := by omega
@@ -4456,7 +4455,7 @@ theorem rowS_N (k : ℕ) (x y : R) (w : Fin (2 * k + 5) → R) (hw : w ⟨k + 2,
   · subst hm
     have : extN w (k + 2) = 0 := by rw [extN, dif_pos (by omega)]; exact hw
     rw [this]; ring
-  · rw [kpe_odd_succ_eq_mul_x k x y j (by simp at hj; omega) hm]; ring
+  · rw [kpe_odd_succ_eq_mul_x k x y j hm]; ring
 
 end J24
 
@@ -4745,14 +4744,14 @@ theorem kpe6_lo (k : ℕ) (x y : R) (j : ℕ) (hj : j ≤ k + 3) :
   unfold kpe
   rw [if_pos (show j ≤ (2 * k + 6) / 2 by omega), show 2 * k + 6 - (2 * k + 6) / 2 - j = k + 3 - j by omega]
 
-theorem kpe5_hi (k : ℕ) (x y : R) (j : ℕ) (hj : k + 3 ≤ j) (hj' : j ≤ 2 * k + 5) :
+theorem kpe5_hi (k : ℕ) (x y : R) (j : ℕ) (hj : k + 3 ≤ j) :
     kpe (2 * k + 5) x y j = -((-x) ^ (j - (k + 3)) * y ^ (2 * k + 5 - j)) := by
   unfold kpe
   rw [if_neg (show ¬ j ≤ (2 * k + 5) / 2 by omega),
     show j - ((2 * k + 5) / 2 + 1) = j - (k + 3) by omega,
     show 2 * k + 5 - (2 * k + 5) / 2 - 1 - (j - (k + 3)) = 2 * k + 5 - j by omega]
 
-theorem kpe6_hi (k : ℕ) (x y : R) (j : ℕ) (hj : k + 4 ≤ j) (hj' : j ≤ 2 * k + 6) :
+theorem kpe6_hi (k : ℕ) (x y : R) (j : ℕ) (hj : k + 4 ≤ j) :
     kpe (2 * k + 6) x y j = -((-x) ^ (j - (k + 4)) * y ^ (2 * k + 6 - j)) := by
   unfold kpe
   rw [if_neg (show ¬ j ≤ (2 * k + 6) / 2 by omega),
@@ -4840,7 +4839,7 @@ theorem parent_det_MN (k : ℕ) (c : Fin (2*k+6) → ℂ) (i : Fin (2*k+6))
       have ht := Finset.mem_range.1 ht
       simp only [hF, hG, colN, hU, if_neg (show k + 3 + t ≠ 0 by omega),
         if_neg (show k + 3 + t ≠ 2 * k + 4 by omega), if_neg (show ¬ (k + 3 + t ≤ k + 2) by omega)]
-      rw [kpe5_hi k x y _ (by omega) (by omega), kpe6_hi k x y _ (by omega) (by omega),
+      rw [kpe5_hi k x y _ (by omega), kpe6_hi k x y _ (by omega),
         show k + 3 + t + 1 - (k + 3) = k + 3 + (t + 1 + 1) - (k + 4) by omega,
         show 2 * k + 5 - (k + 3 + t + 1) = 2 * k + 6 - (k + 3 + (t + 1 + 1)) by omega,
         show k + 3 + t + 2 = k + 3 + (t + 1 + 1) by omega]
@@ -4856,12 +4855,12 @@ theorem parent_det_MN (k : ℕ) (c : Fin (2*k+6) → ℂ) (i : Fin (2*k+6))
       simp only [hG, add_zero]; rw [kpe6_lo k x y _ (by omega)]; simp
     have hG4 : G (k + 3 + (0 + 1)) = -(y ^ (k + 2)) * W (k + 4) := by
       simp only [hG, zero_add]
-      rw [kpe6_hi k x y _ (by omega) (by omega), show k + 3 + 1 - (k + 4) = 0 by omega,
+      rw [kpe6_hi k x y _ (by omega), show k + 3 + 1 - (k + 4) = 0 by omega,
         show 2 * k + 6 - (k + 3 + 1) = k + 2 by omega, show k + 3 + 1 = k + 4 by omega]
       ring
     have hGL : G (k + 3 + (k + 1 + 1 + 1)) = -((-x) ^ (k + 2)) * W (2 * k + 6) := by
       simp only [hG]
-      rw [kpe6_hi k x y _ (by omega) (by omega), show k + 3 + (k + 1 + 1 + 1) - (k + 4) = k + 2 by omega,
+      rw [kpe6_hi k x y _ (by omega), show k + 3 + (k + 1 + 1 + 1) - (k + 4) = k + 2 by omega,
         show 2 * k + 6 - (k + 3 + (k + 1 + 1 + 1)) = 0 by omega,
         show k + 3 + (k + 1 + 1 + 1) = 2 * k + 6 by omega]
       ring
@@ -4872,9 +4871,7 @@ theorem parent_det_MN (k : ℕ) (c : Fin (2*k+6) → ℂ) (i : Fin (2*k+6))
 
 theorem parent_on_child_line (k : ℕ) (c : Fin (2*k+6) → ℂ) (h : GenPosN c) (i : Fin (2*k+6))
     (hmid : crossVec (KP (2*k+6) c (fun j => conj (c j))) ⟨k+3, by omega⟩ ≠ 0)
-    (hP0  : crossVec (KP (2*k+5) (c ∘ i.succAbove) (fun r => conj ((c ∘ i.succAbove) r))) 0 = 0)
-    (hQ0  : crossVec (KP (2*k+5) (c ∘ i.succAbove) (fun r => conj ((c ∘ i.succAbove) r)))
-              ⟨k+3, by omega⟩ ≠ 0) :
+    (hP0  : crossVec (KP (2*k+5) (c ∘ i.succAbove) (fun r => conj ((c ∘ i.succAbove) r))) 0 = 0) :
     let z := levelPointN (2*k+6) (crossVec (KP (2*k+6) c (fun j => conj (c j))))
     (MN k (c ∘ i.succAbove) (fun r => conj ((c ∘ i.succAbove) r))
         (fun r => conj ((c ∘ i.succAbove) r) ^ (k + 3)) (fun r => -(-(c ∘ i.succAbove) r) ^ (k + 3))).det +
@@ -4963,7 +4960,7 @@ theorem parent_mid_ker_MNF (k : ℕ) (c : Fin (2*k+6) → ℂ) (i : Fin (2*k+6))
     have ht := Finset.mem_range.1 ht
     simp only [hF, hG, colN, hU, if_neg (show k + 3 + t ≠ 0 by omega),
       if_neg (show k + 3 + t ≠ 2 * k + 4 by omega), if_neg (show ¬ (k + 3 + t ≤ k + 2) by omega)]
-    rw [kpe5_hi k x y _ (by omega) (by omega), kpe6_hi k x y _ (by omega) (by omega),
+    rw [kpe5_hi k x y _ (by omega), kpe6_hi k x y _ (by omega),
       show k + 3 + t + 1 - (k + 3) = k + 3 + (t + 1 + 1) - (k + 4) by omega,
       show 2 * k + 5 - (k + 3 + t + 1) = 2 * k + 6 - (k + 3 + (t + 1 + 1)) by omega,
       show k + 3 + t + 2 = k + 3 + (t + 1 + 1) by omega]
@@ -4979,12 +4976,12 @@ theorem parent_mid_ker_MNF (k : ℕ) (c : Fin (2*k+6) → ℂ) (i : Fin (2*k+6))
     simp only [hG, add_zero]; rw [kpe6_lo k x y _ (by omega)]; simp
   have hG4 : G (k + 3 + (0 + 1)) = -(y ^ (k + 2)) * W (k + 4) := by
     simp only [hG, zero_add]
-    rw [kpe6_hi k x y _ (by omega) (by omega), show k + 3 + 1 - (k + 4) = 0 by omega,
+    rw [kpe6_hi k x y _ (by omega), show k + 3 + 1 - (k + 4) = 0 by omega,
       show 2 * k + 6 - (k + 3 + 1) = k + 2 by omega, show k + 3 + 1 = k + 4 by omega]
     ring
   have hGL : G (k + 3 + (k + 1 + 1 + 1)) = -((-x) ^ (k + 2)) * W (2 * k + 6) := by
     simp only [hG]
-    rw [kpe6_hi k x y _ (by omega) (by omega), show k + 3 + (k + 1 + 1 + 1) - (k + 4) = k + 2 by omega,
+    rw [kpe6_hi k x y _ (by omega), show k + 3 + (k + 1 + 1 + 1) - (k + 4) = k + 2 by omega,
       show 2 * k + 6 - (k + 3 + (k + 1 + 1 + 1)) = 0 by omega,
       show k + 3 + (k + 1 + 1 + 1) = 2 * k + 6 by omega]
     ring
@@ -5067,7 +5064,7 @@ theorem subfamily_P0_zero_gen (k : ℕ) (c : Fin (2*k+6) → ℂ)
     have E : conj (crossVec (KP (2*k+6) c (fun j => conj (c j))) ⟨k+3, by omega⟩)
         = crossVec (KP (2*k+6) c (fun j => conj (c j))) 0 := conj_crossVec_even (k+2) c
     rw [← E, hmid, map_zero]
-  have R := rowRel2_gen (k+2) (by omega) c (fun j => conj (c j)) i
+  have R := rowRel2_gen (k+2) c (fun j => conj (c j)) i
   change -(crossVec (KP (2*k+6) c (fun j => conj (c j))) 0 * _) +
       crossVec (KP (2*k+6) c (fun j => conj (c j))) ⟨k+3, by omega⟩ * _ +
       crossVec (KP (2*k+6) c (fun j => conj (c j))) (Fin.last (2*k+6)) *
@@ -5197,7 +5194,7 @@ theorem heven_line_of_P0 (k : ℕ) (c : Fin (2*k+6) → ℂ) (h : GenPosN c) (i 
           (fun r => -(-(c ∘ i.succAbove) r) ^ (k + 3))).det hl0
         (fun o => by
           rcases o with _ | j
-          · have hl := parent_on_child_line k c h i hmid hP0 hQ0
+          · have hl := parent_on_child_line k c h i hmid hP0
             simp only at hl
             simp only [Option.elim]
             linear_combination hl
@@ -5350,7 +5347,7 @@ theorem kpe5_eq_kpe6_succAbove (k : ℕ) (x y : R) (j : Fin (2 * k + 6)) :
   rw [h3]
   split_ifs with h
   · rw [kpe5_lo k x y _ (by omega), kpe6_lo k x y _ (by omega)]
-  · rw [kpe5_hi k x y _ (by omega) (by omega), kpe6_hi k x y _ (by omega) (by omega),
+  · rw [kpe5_hi k x y _ (by omega), kpe6_hi k x y _ (by omega),
       show (j : ℕ) + 1 - (k + 4) = j - (k + 3) by omega, show 2 * k + 6 - ((j : ℕ) + 1) = 2 * k + 5 - j by omega]
 
 /-- Dehomogenised row sum of `KP (2k+5)` at `x = -(t y)`. -/
@@ -5374,7 +5371,7 @@ theorem kpe5_row_dehom (k : ℕ) (t y : R) (w : Fin (2 * k + 6) → R) :
     rw [this]; ring
   · refine Finset.sum_congr rfl fun j hj => ?_
     have hj := Finset.mem_range.1 hj
-    rw [kpe5_hi k _ _ _ (by omega) (by omega), neg_neg, mul_pow,
+    rw [kpe5_hi k _ _ _ (by omega), neg_neg, mul_pow,
       show k + 3 + j - (k + 3) = j by omega]
     have : y ^ (k + 2) = y ^ j * y ^ (2 * k + 5 - (k + 3 + j)) := by rw [← pow_add]; congr 1; omega
     rw [this]; ring
