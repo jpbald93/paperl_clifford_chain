@@ -5592,9 +5592,19 @@ theorem heven_inf_all :
 theorem cliffordChainS_inf (n : ℕ) (hn : 3 ≤ n) : CliffordChainS n :=
   cliffordChainS_of_corner EvenCorner_proof n hn
 
+/-- **The all-`n` chain in a single declaration.** For every `n` and every general-position family
+of `n` circles through one point, a Clifford object of level `n` exists on the Riemann sphere.
+The levels `n <= 5` are the transported classical ones; the levels `n >= 3` are the Morley
+induction. -/
+theorem cliffordChainS_all (n : ℕ) : CliffordChainS n := by
+  by_cases h : n ≤ 5
+  · exact Clifford.cliffordChainS_of_le_five h
+  · exact cliffordChainS_inf n (by omega)
+
 end Clifford.MorleyKernel
 
 #print axioms Clifford.MorleyKernel.evenCornerQL_proof
 #print axioms Clifford.MorleyKernel.EvenCorner_proof
 #print axioms Clifford.MorleyKernel.heven_inf_all
 #print axioms Clifford.MorleyKernel.cliffordChainS_inf
+#print axioms Clifford.MorleyKernel.cliffordChainS_all
